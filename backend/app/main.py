@@ -7,7 +7,7 @@ from app.config import settings
 from app.db import get_db
 
 # Import routers
-from app.routers import menu, reservations
+from app.routers import menu, reservations, orders
 
 app = FastAPI(title="Restaurant Menu & Reservation API")
 
@@ -32,3 +32,4 @@ def health(db: Session = Depends(get_db)):
 # Include routers
 app.include_router(menu.router)
 app.include_router(reservations.router)
+app.include_router(orders.router)

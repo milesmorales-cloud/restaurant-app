@@ -9,6 +9,11 @@ from app.services.reservation_service import (
     cancel_reservation,
     get_reservation,
 )
+from app.services.order_service import (
+    create_order,
+    get_order,
+    cancel_order,
+)
 
 __all__ = [
     "list_active_categories_with_items",
@@ -18,4 +23,7 @@ __all__ = [
     "create_reservation",
     "cancel_reservation",
     "get_reservation",
+    "create_order",
+    "get_order",
+    "cancel_order",
 ]

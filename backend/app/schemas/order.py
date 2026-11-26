@@ -1,0 +1,67 @@
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+from typing import List, Optional
+from datetime import datetime
+
+
+class OrderItemIn(BaseModel):
+    """Input schema for an order item."""
+    menu_item_id: int = Field(..., gt=0)
+    quantity: int = Field(..., gt=0)
+
+
+class OrderCreate(BaseModel):
+    """Input schema for creating an order."""
+    order_type: str = Field(..., description="pickup | delivery | reservation_preorder")
+    customer_name: str = Field(..., min_length=1)
+    customer_phone: str = Field(..., min_length=1)
+    customer_email: Optional[str] = None
+    delivery_address: Optional[str] = None
+    reservation_id: Optional[int] = None
+    items: List[OrderItemIn] = Field(..., min_length=1)
+    notes: Optional[str] = None
+
+    @field_validator("order_type")
+    @classmethod
+    def validate_order_type(cls, v: str) -> str:
+        valid_types = {"pickup", "delivery", "reservation_preorder"}
+        if v not in valid_types:
+            raise ValueError(f"order_type must be one of {valid_types}")
+        return v
+
+    @model_validator(mode="after")
+    def validate_conditional_fields(self) -> "OrderCreate":
+        if self.order_type == "delivery" and not self.delivery_address:
+            raise ValueError("delivery_address is required for delivery orders")
+        if self.order_type == "reservation_preorder" and not self.reservation_id:
+            raise ValueError("reservation_id is required for reservation_preorder orders")
+        return self
+
+
+class OrderItemOut(BaseModel):
+    """Output schema for an order item."""
+    id: int
+    menu_item_id: int
+    quantity: int
+    unit_price_cents: int
+    line_total_cents: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class OrderOut(BaseModel):
+    """Output schema for an order."""
+    id: int
+    order_type: str
+    status: str
+    customer_name: str
+    customer_phone: str
+    customer_email: Optional[str]
+    delivery_address: Optional[str]
+    reservation_id: Optional[int]
+    total_cents: int
+    currency: str
+    notes: Optional[str]
+    created_at: str  # ISO 8601 UTC
+    items: List[OrderItemOut]
+
+    model_config = ConfigDict(from_attributes=True)

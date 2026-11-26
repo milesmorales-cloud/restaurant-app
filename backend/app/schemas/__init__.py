@@ -12,6 +12,12 @@ from app.schemas.reservation import (
     ReservationOut,
     ReservationStatusUpdate,
 )
+from app.schemas.order import (
+    OrderItemIn,
+    OrderCreate,
+    OrderItemOut,
+    OrderOut,
+)
 
 __all__ = [
     "CategoryOut",
@@ -24,4 +30,8 @@ __all__ = [
     "ReservationCreate",
     "ReservationOut",
     "ReservationStatusUpdate",
+    "OrderItemIn",
+    "OrderCreate",
+    "OrderItemOut",
+    "OrderOut",
 ]
