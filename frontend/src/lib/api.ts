@@ -62,3 +62,46 @@ export async function cancelReservation(id: number) {
   if (!res.ok) throw await res.json();
   return res.json();
 }
+
+// Order API
+export async function createOrder(data: {
+  order_type: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email?: string;
+  delivery_address?: string;
+  reservation_id?: number;
+  items: { menu_item_id: number; quantity: number }[];
+  notes?: string;
+}) {
+  const res = await fetch(`${API_BASE}/api/orders/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.detail || "Failed to create order");
+  }
+  return res.json();
+}
+
+export async function fetchOrder(orderId: number) {
+  const res = await fetch(`${API_BASE}/api/orders/${orderId}`);
+  if (!res.ok) {
+    if (res.status === 404) return null;
+    throw new Error("Failed to fetch order");
+  }
+  return res.json();
+}
+
+export async function cancelOrder(orderId: number) {
+  const res = await fetch(`${API_BASE}/api/orders/${orderId}/cancel`, {
+    method: "PATCH",
+  });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.detail || "Failed to cancel order");
+  }
+  return res.json();
+}

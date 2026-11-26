@@ -25,6 +25,7 @@ interface SuccessStepProps {
 export function SuccessStep({ reservation, partySize, date, slot, formData, onNewReservation }: SuccessStepProps) {
   const router = useRouter();
   const handleMenuClick = () => router.push("/menu");
+  const handlePreOrderClick = () => router.push(`/menu?reservation_id=${reservation.id}`);
   const formatDate = (iso: string) => {
     return new Date(iso + "T00:00:00").toLocaleDateString("en-TZ", {
       weekday: "long",
@@ -96,6 +97,9 @@ export function SuccessStep({ reservation, partySize, date, slot, formData, onNe
       <div className="flex flex-col sm:flex-row gap-4 justify-center">
         <Button variant="filled" className="w-full sm:w-auto px-8 py-4" onClick={onNewReservation}>
           Make Another Reservation
+        </Button>
+        <Button variant="filled" className="w-full sm:w-auto px-8 py-4 bg-accent/10 text-accent hover:bg-accent/20" onClick={handlePreOrderClick}>
+          Pre-order Food for This Table
         </Button>
         <Button variant="glass" className="w-full sm:w-auto px-8 py-4" onClick={handleMenuClick}>
           View Menu

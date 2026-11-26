@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import Link from "next/link";
+import { CartProvider } from "@/context/CartContext";
+import { CartButton } from "@/components/CartDrawer";
 
 const display = Playfair_Display({
   variable: "--font-display",
@@ -33,21 +35,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-surface text-ink font-sans" suppressHydrationWarning>
-        <header className="flex justify-between items-center px-6 py-4 border-b border-border">
-          <Link href="/" className="font-display text-2xl md:text-3xl font-medium tracking-tight" aria-label="Saffron & Stone - Home">
-            Saffron & Stone
-          </Link>
-          <nav className="flex gap-6 md:gap-8 font-medium text-sm tracking-wide" aria-label="Main navigation">
-            <Link href="/" className="hover:text-accent transition-colors">Home</Link>
-            <Link href="/menu" className="hover:text-accent transition-colors">Menu</Link>
-            <Link href="/reserve" className="hover:text-accent transition-colors">Reserve</Link>
-          </nav>
-        </header>
-        <main className="flex-grow">{children}</main>
-        <footer className="px-6 py-8 text-center text-xs text-ink-muted border-t border-border">
-          <p>Saffron & Stone · Dar es Salaam, Tanzania</p>
-          <p className="mt-1">© 2026 All rights reserved.</p>
-        </footer>
+        <CartProvider>
+          <header className="flex justify-between items-center px-6 py-4 border-b border-border">
+            <Link href="/" className="font-display text-2xl md:text-3xl font-medium tracking-tight" aria-label="Saffron & Stone - Home">
+              Saffron & Stone
+            </Link>
+            <nav className="flex gap-6 md:gap-8 font-medium text-sm tracking-wide items-center" aria-label="Main navigation">
+              <Link href="/" className="hover:text-accent transition-colors">Home</Link>
+              <Link href="/menu" className="hover:text-accent transition-colors">Menu</Link>
+              <Link href="/reserve" className="hover:text-accent transition-colors">Reserve</Link>
+              <CartButton />
+            </nav>
+          </header>
+          <main className="flex-grow">{children}</main>
+          <footer className="px-6 py-8 text-center text-xs text-ink-muted border-t border-border">
+            <p>Saffron & Stone · Dar es Salaam, Tanzania</p>
+            <p className="mt-1">© 2026 All rights reserved.</p>
+          </footer>
+        </CartProvider>
       </body>
     </html>
   );

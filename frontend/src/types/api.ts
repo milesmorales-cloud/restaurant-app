@@ -41,3 +41,61 @@ export interface Reservation {
   special_requests?: string;
   created_at: string;
 }
+
+// Order Types
+export type OrderType = "pickup" | "delivery" | "reservation_preorder";
+
+export interface OrderItemIn {
+  menu_item_id: number;
+  quantity: number;
+}
+
+export interface OrderCreate {
+  order_type: OrderType;
+  customer_name: string;
+  customer_phone: string;
+  customer_email?: string;
+  delivery_address?: string;
+  reservation_id?: number;
+  items: OrderItemIn[];
+  notes?: string;
+}
+
+export interface OrderItemOut {
+  id: number;
+  menu_item_id: number;
+  quantity: number;
+  unit_price_cents: number;
+  line_total_cents: number;
+}
+
+export interface OrderOut {
+  id: number;
+  order_type: OrderType;
+  status: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email?: string;
+  delivery_address?: string;
+  reservation_id?: number;
+  total_cents: number;
+  currency: string;
+  notes?: string;
+  created_at: string;
+  items: OrderItemOut[];
+}
+
+// Cart Types
+export interface CartItem {
+  menu_item_id: number;
+  name: string;
+  price_cents: number;
+  currency: string;
+  quantity: number;
+  dietary_tags?: string[];
+}
+
+export interface CartState {
+  items: CartItem[];
+  reservationId?: number;
+}
