@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import List
+from typing import List, TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
@@ -30,6 +30,7 @@ class Order(Base):
             "status IN ('pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled')",
             name="ck_order_status_valid",
         ),
+        CheckConstraint("estimated_minutes IS NULL OR estimated_minutes > 0", name="ck_estimated_minutes_positive"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -41,7 +42,7 @@ class Order(Base):
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
-        default="confirmed",
+        default="pending",
     )
     customer_name: Mapped[str] = mapped_column(String(120), nullable=False)
     customer_phone: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -54,6 +55,15 @@ class Order(Base):
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     currency: Mapped[str] = mapped_column(String(3), default="TZS", nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    estimated_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    confirmed_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    void_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -61,6 +71,7 @@ class Order(Base):
     items: Mapped[List["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan"
     )
+    confirmed_by: Mapped["User"] = relationship(back_populates="confirmed_orders", foreign_keys=[confirmed_by_id])
 
 
 class OrderItem(Base):

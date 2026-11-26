@@ -5,9 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
-
-# Import routers
-from app.routers import menu, reservations, orders
+from app.routers import menu, reservations, orders, auth
 
 app = FastAPI(title="Restaurant Menu & Reservation API")
 
@@ -33,3 +31,4 @@ def health(db: Session = Depends(get_db)):
 app.include_router(menu.router)
 app.include_router(reservations.router)
 app.include_router(orders.router)
+app.include_router(auth.router)

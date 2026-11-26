@@ -79,7 +79,7 @@ def create_order(db: Session, order_data: OrderCreate) -> OrderOut:
     # Create the order
     db_order = Order(
         order_type=order_data.order_type,
-        status="confirmed",
+        status="pending",
         customer_name=order_data.customer_name,
         customer_phone=order_data.customer_phone,
         customer_email=order_data.customer_email,

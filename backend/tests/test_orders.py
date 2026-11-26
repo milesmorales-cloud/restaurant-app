@@ -37,7 +37,7 @@ def test_pickup_order(client, db_session):
     assert response.status_code == 201
     data = response.json()
     assert data["order_type"] == "pickup"
-    assert data["status"] == "confirmed"
+    assert data["status"] == "pending"
     assert data["customer_name"] == "John Doe"
     assert data["total_cents"] == 35000  # 2*15000 + 1*5000
     assert len(data["items"]) == 2

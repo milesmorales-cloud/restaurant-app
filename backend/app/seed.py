@@ -1,16 +1,17 @@
-"""Idempotent seed script for restaurant menu, items, and tables."""
-from datetime import datetime, timezone
-from sqlalchemy.orm import Session
+"""Idempotent seed script for restaurant menu, items, tables, and staff users."""
 from sqlalchemy import select
-
-from app.db import Base, engine, SessionLocal
-from app.models.restaurant import Category, MenuItem, RestaurantTable, Reservation
+from app.db import SessionLocal
 from app.models.restaurant import Category as CategoryModel
 from app.models.restaurant import MenuItem as MenuItemModel
 from app.models.restaurant import RestaurantTable as RestaurantTableModel
+from app.models.restaurant import User
+from app.auth import hash_password
+
+# Realistic cost basis ~35-45% of price_cents
+COST_RATIO = 0.40
 
 
-def seed(db: Session):
+def seed(db):
     # Seed categories (idempotent)
     categories_data = [
         {"name": "Starters", "slug": "starters", "display_order": 1},
@@ -35,7 +36,7 @@ def seed(db: Session):
     drinks = categories["drinks"]
     dessert = categories["desserts"]
 
-    # Seed menu items (idempotent)
+    # Seed menu items (idempotent) with realistic cost_cents
     items_data = [
         # Starters
         {"category_id": starter.id, "name": "Grilled Halloumi & Mezze Platter", "description": "Grilled halloumi with hummus, olives, and warm pita", "price_cents": 2200000, "dietary_tags": ["vegetarian"]},
@@ -61,8 +62,7 @@ def seed(db: Session):
             MenuItemModel.category_id == item_data["category_id"]
         )).scalar_one_or_none()
         if not existing:
-            db.add(MenuItemModel(**item_data, is_available=True))
-    db.flush()
+            db.add(MenuItemModel(**item_data, is_available=True, cost_cents=int(item_data["price_cents"] * COST_RATIO)))
 
     # Seed restaurant tables (idempotent)
     tables_data = [
@@ -80,16 +80,33 @@ def seed(db: Session):
         )).scalar_one_or_none()
         if not existing:
             db.add(RestaurantTableModel(**table_data, is_active=True))
+
+    # Seed staff users (idempotent)
+    staff = [
+        {"username": "admin", "password": "admin123", "role": "admin"},
+        {"username": "counter", "password": "counter123", "role": "counterman"},
+    ]
+    for s in staff:
+        existing_user = db.execute(select(User).where(User.username == s["username"])).scalar_one_or_none()
+        if not existing_user:
+            db.add(User(
+                username=s["username"],
+                password_hash=hash_password(s["password"]),
+                role=s["role"],
+                is_active=True,
+            ))
+
     db.commit()
 
     # Print summary
     print(f"Seeded {starter.name}, {main.name}, {drinks.name}, {dessert.name}")
     print(f"Seeded {len(items_data)} menu items")
     print(f"Seeded {len(tables_data)} restaurant tables")
+    print(f"Seeded {len(staff)} staff users")
 
 
 if __name__ == "__main__":
-    from app.db import SessionLocal
+    from sqlalchemy import select
     db = SessionLocal()
     seed(db)
     db.close()

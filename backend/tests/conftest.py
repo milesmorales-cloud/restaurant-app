@@ -9,8 +9,8 @@ from app.db import Base, get_db
 from app.main import app
 from fastapi.testclient import TestClient
 
-# Use file-based SQLite for tests (persists across connections)
-SQLALCHEMY_DATABASE_URL = "sqlite:///./test.db"
+# Use in-memory SQLite for tests (fresh per test session)
+SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
 
 engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -23,12 +23,16 @@ def setup_database():
 
 @pytest.fixture
 def db_session():
-    db = TestingSessionLocal()
+    """Create a new database session with a transaction that rolls back after each test."""
+    connection = engine.connect()
+    transaction = connection.begin()
+    db = TestingSessionLocal(bind=connection)
     try:
         yield db
     finally:
         db.close()
-        db.rollback()
+        transaction.rollback()
+        connection.close()
 
 @pytest.fixture
 def client(db_session):

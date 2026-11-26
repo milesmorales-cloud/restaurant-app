@@ -63,13 +63,17 @@ class Category(Base):
 
 class MenuItem(Base):
     __tablename__ = "menu_items"
-    __table_args__ = (CheckConstraint("price_cents >= 0", name="ck_price_non_negative"),)
+    __table_args__ = (
+        CheckConstraint("price_cents >= 0", name="ck_price_non_negative"),
+        CheckConstraint("cost_cents >= 0", name="ck_cost_non_negative"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    cost_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), default="TZS", nullable=False)
     dietary_tags: Mapped[List[str]] = mapped_column(ArrayType, default=list, nullable=False)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -112,3 +116,66 @@ class Reservation(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     table: Mapped["RestaurantTable"] = relationship(back_populates="reservations")
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(60), unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)  # "admin" | "counterman"
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    recorded_expenses: Mapped[list["DailyExpense"]] = relationship(back_populates="recorded_by")
+    confirmed_orders: Mapped[list["Order"]] = relationship("Order", back_populates="confirmed_by", foreign_keys="Order.confirmed_by_id")
+    confirmed_receipts: Mapped[list["Receipt"]] = relationship("Receipt", back_populates="confirmed_by")
+    audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="actor")
+
+
+class DailyExpense(Base):
+    __tablename__ = "daily_expenses"
+    __table_args__ = (CheckConstraint("amount_cents >= 0", name="ck_expense_amount_non_negative"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    expense_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)  # Using DateTime for DATE
+    category: Mapped[str] = mapped_column(String(60), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    amount_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    recorded_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    recorded_by: Mapped["User"] = relationship(back_populates="recorded_expenses")
+
+
+class Receipt(Base):
+    __tablename__ = "receipts"
+    __table_args__ = (
+        CheckConstraint("total_cents >= 0", name="ck_receipt_total_non_negative"),
+        CheckConstraint("total_cost_cents >= 0", name="ck_receipt_cost_non_negative"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    receipt_number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), unique=True, nullable=False)
+    confirmed_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_cost_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    confirmed_by: Mapped["User"] = relationship(back_populates="confirmed_receipts")
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    action: Mapped[str] = mapped_column(String(60), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    actor: Mapped["User"] = relationship(back_populates="audit_logs")
