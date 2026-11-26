@@ -1,54 +1,128 @@
 "use client";
+
 import { useState } from "react";
-import { fetchAvailability, createReservation } from "@/lib/api";
 import type { AvailableSlot, Reservation } from "@/types/api";
+import { PartySizeStep } from "./components/PartySizeStep";
+import { DateStep } from "./components/DateStep";
+import { TimeSlotsStep } from "./components/TimeSlotsStep";
+import { GuestDetailsStep } from "./components/GuestDetailsStep";
+import { ConfirmationStep } from "./components/ConfirmationStep";
+import { SuccessStep } from "./components/SuccessStep";
+
+type Step = "party" | "date" | "time" | "details" | "confirm" | "success";
 
 export default function ReservePage() {
-  const [date, setDate] = useState("");
-  const [partySize, setPartySize] = useState(2);
-  const [slots, setSlots] = useState<AvailableSlot[]>([]);
+  const [step, setStep] = useState<Step>("party");
+  const [partySize, setPartySize] = useState<number>(0);
+  const [date, setDate] = useState<string>("");
+  const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
+  const [formData, setFormData] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    requests: "",
+  });
   const [reservation, setReservation] = useState<Reservation | null>(null);
-  const [error, setError] = useState("");
 
-  const checkAvailability = async () => {
-    const data = await fetchAvailability(date, partySize);
-    setSlots(data.slots);
+  const handleFormChange = (field: keyof typeof formData, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleBook = async (slot: AvailableSlot) => {
-    try {
-      const res = await createReservation({
-        table_id: slot.table_id,
-        customer_name: "John Doe",
-        customer_phone: "0700000000",
-        party_size: partySize,
-        reservation_start: slot.start,
-        reservation_end: slot.end,
-      });
-      setReservation(res);
-    } catch (e: unknown) {
-      const err = e as { detail?: string };
-      setError(err.detail || "Booking failed");
+  const goTo = (nextStep: Step) => setStep(nextStep);
+
+  const handleConfirm = (res: Reservation) => {
+    setReservation(res);
+    setStep("success");
+  };
+
+  const handleNewReservation = () => {
+    setStep("party");
+    setPartySize(0);
+    setDate("");
+    setSelectedSlot(null);
+    setFormData({ name: "", phone: "", email: "", requests: "" });
+    setReservation(null);
+  };
+
+  const renderStep = () => {
+    switch (step) {
+      case "party":
+        return (
+          <PartySizeStep
+            partySize={partySize}
+            onChange={setPartySize}
+            onNext={() => goTo("date")}
+          />
+        );
+      case "date":
+        return (
+          <DateStep
+            date={date}
+            onChange={setDate}
+            onNext={() => goTo("time")}
+            onBack={() => goTo("party")}
+          />
+        );
+      case "time":
+        return (
+          <TimeSlotsStep
+            date={date}
+            partySize={partySize}
+            selectedSlot={selectedSlot}
+            onSelectSlot={setSelectedSlot}
+            onNext={() => goTo("details")}
+            onBack={() => goTo("date")}
+          />
+        );
+      case "details":
+        return (
+          <GuestDetailsStep
+            formData={formData}
+            onChange={handleFormChange}
+            onNext={() => goTo("confirm")}
+            onBack={() => goTo("time")}
+          />
+        );
+      case "confirm":
+        return (
+          <ConfirmationStep
+            partySize={partySize}
+            date={date}
+            slot={selectedSlot!}
+            formData={formData}
+            onConfirm={handleConfirm}
+            onBack={() => goTo("details")}
+          />
+        );
+      case "success":
+        return (
+          <SuccessStep
+            reservation={reservation!}
+            partySize={partySize}
+            date={date}
+            slot={selectedSlot!}
+            formData={formData}
+            onNewReservation={handleNewReservation}
+          />
+        );
     }
   };
 
-  if (reservation) return <div className="p-6">Booking Confirmed! ID: {reservation.id}</div>;
-
   return (
-    <div className="max-w-md mx-auto p-6">
-      <h1 className="font-display text-3xl mb-6">Reserve a Table</h1>
-      <div className="flex flex-col gap-4 mb-6">
-        <input type="date" value={date} onChange={e => setDate(e.target.value)} className="p-2 border" />
-        <input type="number" value={partySize} onChange={e => setPartySize(Number(e.target.value))} className="p-2 border" />
-        <button onClick={checkAvailability} className="p-2 bg-black text-white">Find Slots</button>
-      </div>
-      {error && <p className="text-red-600 mb-4">{error}</p>}
-      <div className="grid gap-2">
-        {slots.map(slot => (
-          <button key={slot.start} onClick={() => handleBook(slot)} className="p-4 border hover:bg-stone-100">
-            {new Date(slot.start).toLocaleTimeString()} - Table {slot.table_number}
-          </button>
-        ))}
+    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-2xl">
+        <header className="text-center mb-10">
+          <p className="text-sm text-accent font-medium tracking-wider uppercase mb-2">Saffron & Stone</p>
+          <h1 className="font-display text-3xl md:text-4xl font-medium text-ink">Reserve a Table</h1>
+        </header>
+
+        <div className="bg-surface-elevated border border-border rounded-2xl p-6 md:p-8 shadow-sm">
+          {renderStep()}
+        </div>
+
+        <p className="mt-6 text-center text-sm text-ink-muted">
+          Questions? Call us at <a href="tel:+255222600000" className="text-accent hover:text-accent-hover font-medium">+255 22 260 0000</a>
+        </p>
       </div>
     </div>
   );

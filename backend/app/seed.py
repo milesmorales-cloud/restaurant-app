@@ -38,21 +38,21 @@ def seed(db: Session):
     # Seed menu items (idempotent)
     items_data = [
         # Starters
-        {"category_id": starter.id, "name": "Grilled Halloumi & Mezze Platter", "description": "Grilled halloumi with hummus, olives, and warm pita", "price_cents": 8500, "dietary_tags": ["vegetarian"]},
-        {"category_id": starter.id, "name": "Spicy Lentil Soup", "description": "Red lentil soup with warm spices", "price_cents": 4500, "dietary_tags": ["vegan", "vegetarian"]},
-        {"category_id": starter.id, "name": "Fried Spring Rolls", "description": "Crispy vegetable spring rolls with dipping sauce", "price_cents": 5500, "dietary_tags": ["vegetarian", "vegan"]},
+        {"category_id": starter.id, "name": "Grilled Halloumi & Mezze Platter", "description": "Grilled halloumi with hummus, olives, and warm pita", "price_cents": 2200000, "dietary_tags": ["vegetarian"]},
+        {"category_id": starter.id, "name": "Spicy Lentil Soup", "description": "Red lentil soup with warm spices", "price_cents": 1200000, "dietary_tags": ["vegan", "vegetarian"]},
+        {"category_id": starter.id, "name": "Fried Spring Rolls", "description": "Crispy vegetable spring rolls with dipping sauce", "price_cents": 1500000, "dietary_tags": ["vegetarian", "vegan"]},
         # Mains
-        {"category_id": main.id, "name": "Tandoori Chicken", "description": "Char-grilled chicken with yogurt marinade and basmati rice", "price_cents": 13500, "dietary_tags": ["dairy-free", "gluten-free"]},
-        {"category_id": main.id, "name": "Lamb Tagine", "description": "Slow-cooked lamb with apricots and spices over couscous", "price_cents": 14500, "dietary_tags": ["gluten-free"]},
-        {"category_id": main.id, "name": "Mushroom Risotto", "description": "Creamy wild mushroom risotto with parmesan", "price_cents": 12500, "dietary_tags": ["vegetarian", "gluten-free"]},
-        {"category_id": main.id, "name": "Grilled Fish Fillet", "description": "Fresh snapper grilled with lemon and herbs", "price_cents": 15000, "dietary_tags": ["gluten-free", "seafood"]},
+        {"category_id": main.id, "name": "Tandoori Chicken", "description": "Char-grilled chicken with yogurt marinade and basmati rice", "price_cents": 3800000, "dietary_tags": ["dairy-free", "gluten-free"]},
+        {"category_id": main.id, "name": "Lamb Tagine", "description": "Slow-cooked lamb with apricots and spices over couscous", "price_cents": 4200000, "dietary_tags": ["gluten-free"]},
+        {"category_id": main.id, "name": "Mushroom Risotto", "description": "Creamy wild mushroom risotto with parmesan", "price_cents": 3200000, "dietary_tags": ["vegetarian", "gluten-free"]},
+        {"category_id": main.id, "name": "Grilled Fish Fillet", "description": "Fresh snapper grilled with lemon and herbs", "price_cents": 4800000, "dietary_tags": ["gluten-free", "seafood"]},
         # Drinks
-        {"category_id": drinks.id, "name": "Fresh Mint Lemonade", "description": "House-made lemonade with fresh mint", "price_cents": 2500, "dietary_tags": ["vegan", "vegetarian"]},
-        {"category_id": drinks.id, "name": "Arabic Coffee", "description": "Traditional Arabic coffee with cardamom", "price_cents": 1500, "dietary_tags": ["vegan"]},
-        {"category_id": drinks.id, "name": "Turkish Tea", "description": "Strong black tea with mint", "price_cents": 1200, "dietary_tags": ["vegan"]},
+        {"category_id": drinks.id, "name": "Fresh Mint Lemonade", "description": "House-made lemonade with fresh mint", "price_cents": 800000, "dietary_tags": ["vegan", "vegetarian"]},
+        {"category_id": drinks.id, "name": "Arabic Coffee", "description": "Traditional Arabic coffee with cardamom", "price_cents": 600000, "dietary_tags": ["vegan"]},
+        {"category_id": drinks.id, "name": "Turkish Tea", "description": "Strong black tea with mint", "price_cents": 500000, "dietary_tags": ["vegan"]},
         # Desserts
-        {"category_id": dessert.id, "name": "Baklava", "description": "Layered phyllo pastry with nuts and honey", "price_cents": 3500, "dietary_tags": ["vegetarian", "gluten-free"]},
-        {"category_id": dessert.id, "name": "Rice Pudding", "description": "Traditional rice pudding with rose water", "price_cents": 2200, "dietary_tags": ["vegan", "vegetarian", "gluten-free"]},
+        {"category_id": dessert.id, "name": "Baklava", "description": "Layered phyllo pastry with nuts and honey", "price_cents": 1200000, "dietary_tags": ["vegetarian", "gluten-free"]},
+        {"category_id": dessert.id, "name": "Rice Pudding", "description": "Traditional rice pudding with rose water", "price_cents": 900000, "dietary_tags": ["vegan", "vegetarian", "gluten-free"]},
     ]
 
     for item_data in items_data:

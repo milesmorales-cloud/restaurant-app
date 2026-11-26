@@ -2,22 +2,22 @@ export interface Category {
   id: number;
   name: string;
   slug: string;
+  display_order: number;
+  is_active: boolean;
+  items: MenuItem[];
 }
 
 export interface MenuItem {
   id: number;
-  category_id: number;
   name: string;
-  description?: string;
   price_cents: number;
   currency: string;
   dietary_tags: string[];
-  image_url?: string;
   is_available: boolean;
 }
 
 export interface Menu {
-  categories: (Category & { items: MenuItem[] })[];
+  menu: Category[];
 }
 
 export interface AvailableSlot {
