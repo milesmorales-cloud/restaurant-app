@@ -1,9 +1,22 @@
-import { CounterOrder, CounterReservation } from "@/types/api";
+import {
+  CounterOrder,
+  CounterReservation,
+  FinanceSummary,
+  DailyExpenseItem,
+  DailyExpenseCreate,
+  AdminReceipt,
+  AdminAuditLog,
+  AdminCategory,
+  AdminCategoryCreate,
+  AdminCategoryUpdate,
+  AdminMenuItem,
+  AdminMenuItemCreate,
+  AdminMenuItemUpdate,
+} from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
-
-export const formatPrice = (cents: number, currency: string) => {
+export const formatPrice = (cents: number, currency: string = "TZS") => {
   return new Intl.NumberFormat("en-TZ", {
     style: "currency",
     currency: currency,
@@ -247,6 +260,173 @@ export async function fetchCounterReservations(date?: string): Promise<CounterRe
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch reservations" }));
     throw new Error(err.detail || "Failed to fetch reservations");
+  }
+  return res.json();
+}
+
+// ==========================================
+// Admin Controller API
+// ==========================================
+
+export async function fetchAdminFinanceSummary(date?: string): Promise<FinanceSummary> {
+  const url = new URL(`${API_BASE}/api/admin/finance/summary`);
+  if (date) url.searchParams.set("date", date);
+  const res = await fetch(url.toString(), { headers: getAuthHeader() });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to fetch finance summary" }));
+    throw new Error(err.detail || "Failed to fetch finance summary");
+  }
+  return res.json();
+}
+
+export async function fetchAdminExpenses(date?: string): Promise<DailyExpenseItem[]> {
+  const url = new URL(`${API_BASE}/api/admin/expenses`);
+  if (date) url.searchParams.set("date", date);
+  const res = await fetch(url.toString(), { headers: getAuthHeader() });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to fetch expenses" }));
+    throw new Error(err.detail || "Failed to fetch expenses");
+  }
+  return res.json();
+}
+
+export async function createAdminExpense(data: DailyExpenseCreate): Promise<DailyExpenseItem> {
+  const res = await fetch(`${API_BASE}/api/admin/expenses`, {
+    method: "POST",
+    headers: getAuthHeader(),
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to create expense" }));
+    throw new Error(err.detail || "Failed to create expense");
+  }
+  return res.json();
+}
+
+export async function deleteAdminExpense(id: number): Promise<{ message: string; id: number }> {
+  const res = await fetch(`${API_BASE}/api/admin/expenses/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeader(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to delete expense" }));
+    throw new Error(err.detail || "Failed to delete expense");
+  }
+  return res.json();
+}
+
+export async function fetchAdminReceipts(date?: string): Promise<AdminReceipt[]> {
+  const url = new URL(`${API_BASE}/api/admin/receipts`);
+  if (date) url.searchParams.set("date", date);
+  const res = await fetch(url.toString(), { headers: getAuthHeader() });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to fetch receipts" }));
+    throw new Error(err.detail || "Failed to fetch receipts");
+  }
+  return res.json();
+}
+
+export async function fetchAdminAuditLogs(limit: number = 50): Promise<AdminAuditLog[]> {
+  const url = new URL(`${API_BASE}/api/admin/audit-logs`);
+  url.searchParams.set("limit", limit.toString());
+  const res = await fetch(url.toString(), { headers: getAuthHeader() });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to fetch audit logs" }));
+    throw new Error(err.detail || "Failed to fetch audit logs");
+  }
+  return res.json();
+}
+
+export async function fetchAdminCategories(): Promise<AdminCategory[]> {
+  const res = await fetch(`${API_BASE}/api/admin/categories`, { headers: getAuthHeader() });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to fetch categories" }));
+    throw new Error(err.detail || "Failed to fetch categories");
+  }
+  return res.json();
+}
+
+export async function createAdminCategory(data: AdminCategoryCreate): Promise<AdminCategory> {
+  const res = await fetch(`${API_BASE}/api/admin/categories`, {
+    method: "POST",
+    headers: getAuthHeader(),
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to create category" }));
+    throw new Error(err.detail || "Failed to create category");
+  }
+  return res.json();
+}
+
+export async function updateAdminCategory(id: number, data: AdminCategoryUpdate): Promise<AdminCategory> {
+  const res = await fetch(`${API_BASE}/api/admin/categories/${id}`, {
+    method: "PATCH",
+    headers: getAuthHeader(),
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to update category" }));
+    throw new Error(err.detail || "Failed to update category");
+  }
+  return res.json();
+}
+
+export async function fetchAdminMenuItems(): Promise<AdminMenuItem[]> {
+  const res = await fetch(`${API_BASE}/api/admin/menu/items`, { headers: getAuthHeader() });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to fetch menu items" }));
+    throw new Error(err.detail || "Failed to fetch menu items");
+  }
+  return res.json();
+}
+
+export async function createAdminMenuItem(data: AdminMenuItemCreate): Promise<AdminMenuItem> {
+  const res = await fetch(`${API_BASE}/api/admin/menu/items`, {
+    method: "POST",
+    headers: getAuthHeader(),
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to create menu item" }));
+    throw new Error(err.detail || "Failed to create menu item");
+  }
+  return res.json();
+}
+
+export async function updateAdminMenuItem(id: number, data: AdminMenuItemUpdate): Promise<AdminMenuItem> {
+  const res = await fetch(`${API_BASE}/api/admin/menu/items/${id}`, {
+    method: "PATCH",
+    headers: getAuthHeader(),
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to update menu item" }));
+    throw new Error(err.detail || "Failed to update menu item");
   }
   return res.json();
 }

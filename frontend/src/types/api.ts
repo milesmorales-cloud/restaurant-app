@@ -151,3 +151,120 @@ export interface CounterReservation {
   special_requests?: string | null;
   preorders?: CounterOrder[];
 }
+
+// Admin & Financial Dashboard Types
+export interface AdminCategory {
+  id: number;
+  name: string;
+  slug: string;
+  display_order: number;
+  is_active: boolean;
+}
+
+export interface AdminCategoryCreate {
+  name: string;
+  slug?: string;
+  display_order?: number;
+  is_active?: boolean;
+}
+
+export interface AdminCategoryUpdate {
+  name?: string;
+  slug?: string;
+  display_order?: number;
+  is_active?: boolean;
+}
+
+export interface AdminMenuItem {
+  id: number;
+  category_id: number;
+  category_name?: string | null;
+  name: string;
+  description?: string | null;
+  price_cents: number;
+  cost_cents: number;
+  currency: string;
+  dietary_tags: string[];
+  image_url?: string | null;
+  is_available: boolean;
+  created_at?: string;
+}
+
+export interface AdminMenuItemCreate {
+  category_id: number;
+  name: string;
+  description?: string;
+  price_cents: number;
+  cost_cents?: number;
+  currency?: string;
+  dietary_tags?: string[];
+  image_url?: string;
+  is_available?: boolean;
+}
+
+export interface AdminMenuItemUpdate {
+  category_id?: number;
+  name?: string;
+  description?: string;
+  price_cents?: number;
+  cost_cents?: number;
+  currency?: string;
+  dietary_tags?: string[];
+  image_url?: string;
+  is_available?: boolean;
+}
+
+export interface FinanceSummary {
+  date: string;
+  gross_revenue_cents: number;
+  cogs_cents: number;
+  gross_profit_cents: number;
+  expenses_cents: number;
+  net_profit_cents: number;
+  receipt_count: number;
+  voided_count: number;
+  voided_amount_cents: number;
+}
+
+export interface DailyExpenseItem {
+  id: number;
+  expense_date: string;
+  category: string;
+  description?: string | null;
+  amount_cents: number;
+  recorded_by_id: number;
+  recorded_by_username?: string | null;
+  created_at: string;
+}
+
+export interface DailyExpenseCreate {
+  category: string;
+  amount_cents: number;
+  description?: string;
+  expense_date?: string;
+}
+
+export interface AdminReceipt {
+  id: number;
+  receipt_number: string;
+  order_id: number;
+  order_status: string;
+  confirmed_by_id: number;
+  confirmed_by_username: string;
+  total_cents: number;
+  total_cost_cents: number;
+  void_reason?: string | null;
+  issued_at: string;
+}
+
+export interface AdminAuditLog {
+  id: number;
+  actor_id: number;
+  actor_username: string;
+  action: string;
+  entity_type: string;
+  entity_id: number;
+  details?: string | null;
+  created_at: string;
+}
+
