@@ -1,0 +1,278 @@
+"""Counterman service layer."""
+from datetime import datetime, date, timezone, timedelta
+from typing import List, Optional
+from sqlalchemy.orm import Session
+from sqlalchemy import select, func
+from fastapi import HTTPException, status
+
+from app.models.restaurant import (
+    MenuItem, Reservation, RestaurantTable, User, Receipt, AuditLog
+)
+from app.models.order import Order, OrderItem
+from app.schemas.counter import (
+    CounterOrderOut, OrderItemOut, ConfirmOrderRequest, StatusUpdateRequest,
+    VoidOrderRequest, ReservationOut
+)
+
+
+def _generate_receipt_number(db: Session) -> str:
+    """Generate unique receipt number like RCP-YYYYMMDD-0001."""
+    today = datetime.now(timezone.utc).strftime("%Y%m%d")
+    count = db.execute(
+        select(func.count(Receipt.id)).where(
+            Receipt.receipt_number.like(f"RCP-{today}-%")
+        )
+    ).scalar() or 0
+    sequence = count + 1
+    return f"RCP-{today}-{sequence:04d}"
+
+
+def _order_to_out(db: Session, db_order: Order) -> CounterOrderOut:
+    """Convert Order model to CounterOrderOut schema."""
+    items_out = []
+    for item in db_order.items:
+        menu_item = db.execute(
+            select(MenuItem).where(MenuItem.id == item.menu_item_id)
+        ).scalar_one_or_none()
+        items_out.append(
+            OrderItemOut(
+                id=item.id,
+                menu_item_id=item.menu_item_id,
+                item_name=menu_item.name if menu_item else None,
+                quantity=item.quantity,
+                unit_price_cents=item.unit_price_cents,
+                line_total_cents=item.line_total_cents,
+            )
+        )
+
+    receipt = db.execute(
+        select(Receipt).where(Receipt.order_id == db_order.id)
+    ).scalar_one_or_none()
+    receipt_number = receipt.receipt_number if receipt else None
+
+    return CounterOrderOut(
+        id=db_order.id,
+        order_type=db_order.order_type,
+        status=db_order.status,
+        customer_name=db_order.customer_name,
+        customer_phone=db_order.customer_phone,
+        customer_email=db_order.customer_email,
+        delivery_address=db_order.delivery_address,
+        reservation_id=db_order.reservation_id,
+        total_cents=db_order.total_cents,
+        currency=db_order.currency,
+        notes=db_order.notes,
+        estimated_minutes=db_order.estimated_minutes,
+        confirmed_by_id=db_order.confirmed_by_id,
+        confirmed_at=db_order.confirmed_at.isoformat() if db_order.confirmed_at else None,
+        void_reason=db_order.void_reason,
+        created_at=db_order.created_at.isoformat(),
+        receipt_number=receipt_number,
+        items=items_out,
+    )
+
+
+def list_orders(db: Session, status_filter: Optional[str] = None) -> List[CounterOrderOut]:
+    """List orders with optional status filter, newest first."""
+    query = select(Order).order_by(Order.created_at.desc())
+
+    if status_filter:
+        query = query.where(Order.status == status_filter)
+
+    db_orders = db.execute(query).scalars().all()
+    return [_order_to_out(db, order) for order in db_orders]
+
+
+def confirm_order(db: Session, order_id: int, request: ConfirmOrderRequest, current_user: User) -> CounterOrderOut:
+    """Confirm a pending order, set ETA, create receipt, and audit log."""
+    db_order = db.execute(
+        select(Order).where(Order.id == order_id)
+    ).scalar_one_or_none()
+
+    if not db_order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    if db_order.status != "pending":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot confirm order with status '{db_order.status}'. Only pending orders can be confirmed."
+        )
+
+    # Update order
+    db_order.status = "confirmed"
+    db_order.estimated_minutes = request.estimated_minutes
+    db_order.confirmed_by_id = current_user.id
+    db_order.confirmed_at = datetime.now(timezone.utc)
+
+    # Calculate total_cost_cents from menu_items.cost_cents * quantity
+    total_cost_cents = 0
+    for item in db_order.items:
+        menu_item = db.execute(
+            select(MenuItem).where(MenuItem.id == item.menu_item_id)
+        ).scalar_one_or_none()
+        if menu_item and menu_item.cost_cents:
+            total_cost_cents += menu_item.cost_cents * item.quantity
+
+    # Create receipt
+    receipt_number = _generate_receipt_number(db)
+    receipt = Receipt(
+        receipt_number=receipt_number,
+        order_id=db_order.id,
+        confirmed_by_id=current_user.id,
+        total_cents=db_order.total_cents,
+        total_cost_cents=total_cost_cents,
+        issued_at=datetime.now(timezone.utc),
+    )
+    db.add(receipt)
+
+    # Write audit log
+    audit = AuditLog(
+        actor_id=current_user.id,
+        action="order.confirmed",
+        entity_type="order",
+        entity_id=db_order.id,
+        details=f"Order confirmed with ETA {request.estimated_minutes}min, receipt {receipt_number} issued",
+    )
+    db.add(audit)
+
+    db.commit()
+    db.refresh(db_order)
+
+    return _order_to_out(db, db_order)
+
+
+def update_order_status(db: Session, order_id: int, request: StatusUpdateRequest, current_user: User) -> CounterOrderOut:
+    """Update order kitchen status with valid transitions."""
+    db_order = db.execute(
+        select(Order).where(Order.id == order_id)
+    ).scalar_one_or_none()
+
+    if not db_order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    # Valid transitions
+    valid_transitions = {
+        "confirmed": ["preparing"],
+        "preparing": ["ready"],
+        "ready": ["completed"],
+    }
+
+    current_status = db_order.status
+    new_status = request.status
+
+    if current_status not in valid_transitions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot advance status from '{current_status}'"
+        )
+
+    if new_status not in valid_transitions[current_status]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid transition from '{current_status}' to '{new_status}'. Valid: {valid_transitions[current_status]}"
+        )
+
+    old_status = db_order.status
+    db_order.status = new_status
+
+    # Write audit log
+    audit = AuditLog(
+        actor_id=current_user.id,
+        action=f"order.{new_status}",
+        entity_type="order",
+        entity_id=db_order.id,
+        details=f"Status changed from {old_status} to {new_status}",
+    )
+    db.add(audit)
+
+    db.commit()
+    db.refresh(db_order)
+
+    return _order_to_out(db, db_order)
+
+
+def void_order(db: Session, order_id: int, request: VoidOrderRequest, current_user: User) -> CounterOrderOut:
+    """Void an order (cancel with reason), preserves receipt, writes audit log."""
+    db_order = db.execute(
+        select(Order).where(Order.id == order_id)
+    ).scalar_one_or_none()
+
+    if not db_order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    if db_order.status == "cancelled":
+        raise HTTPException(status_code=400, detail="Order is already voided")
+
+    if db_order.status == "completed":
+        raise HTTPException(status_code=400, detail="Cannot void a completed order")
+
+    # Save void reason
+    db_order.status = "cancelled"
+    db_order.void_reason = request.reason
+
+    # Write audit log
+    audit = AuditLog(
+        actor_id=current_user.id,
+        action="order.voided",
+        entity_type="order",
+        entity_id=db_order.id,
+        details=f"Order voided: {request.reason}",
+    )
+    db.add(audit)
+
+    db.commit()
+    db.refresh(db_order)
+
+    return _order_to_out(db, db_order)
+
+
+def list_reservations_for_date(db: Session, target_date: Optional[date] = None) -> List[ReservationOut]:
+    """List reservations for a given date (defaults to today EAT)."""
+    eat_tz = timezone(timedelta(hours=3))  # EAT is UTC+3
+    if target_date is None:
+        target_date = datetime.now(eat_tz).date()
+
+    # Match reservations covering target_date in EAT or UTC
+    start_eat = datetime(target_date.year, target_date.month, target_date.day, 0, 0, 0, tzinfo=eat_tz)
+    end_eat = datetime(target_date.year, target_date.month, target_date.day, 23, 59, 59, 999999, tzinfo=eat_tz)
+    start_utc = start_eat.astimezone(timezone.utc)
+    end_utc = end_eat.astimezone(timezone.utc)
+
+    db_reservations = db.execute(
+        select(Reservation)
+        .where(
+            Reservation.reservation_start >= start_utc,
+            Reservation.reservation_start <= end_utc,
+            Reservation.status != "cancelled"
+        )
+        .order_by(Reservation.reservation_start)
+    ).scalars().all()
+
+    results = []
+    for res in db_reservations:
+        table = db.execute(
+            select(RestaurantTable).where(RestaurantTable.id == res.table_id)
+        ).scalar_one_or_none()
+
+        # Fetch any preorders for this reservation
+        preorders = db.execute(
+            select(Order).where(Order.reservation_id == res.id)
+        ).scalars().all()
+        preorders_out = [_order_to_out(db, o) for o in preorders]
+
+        results.append(ReservationOut(
+            id=res.id,
+            table_id=res.table_id,
+            table_number=table.table_number if table else "Unknown",
+            customer_name=res.customer_name,
+            customer_phone=res.customer_phone,
+            customer_email=res.customer_email,
+            party_size=res.party_size,
+            reservation_start=res.reservation_start.isoformat(),
+            reservation_end=res.reservation_end.isoformat(),
+            status=res.status,
+            special_requests=res.special_requests,
+            preorders=preorders_out,
+        ))
+
+    return results

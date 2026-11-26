@@ -1,0 +1,962 @@
+"use client";
+
+import { useEffect, useState, useId, useSyncExternalStore, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import {
+  getStaffAuth,
+  clearStaffAuth,
+  fetchCounterOrders,
+  confirmCounterOrder,
+  updateCounterOrderStatus,
+  voidCounterOrder,
+  fetchCounterReservations,
+  formatPrice,
+  formatEatTime,
+} from "@/lib/api";
+import { CounterOrder, CounterReservation } from "@/types/api";
+
+type Tab = "orders" | "reservations";
+type KitchenFilter = "all" | "confirmed" | "preparing" | "ready";
+
+const ETA_PRESETS = [15, 25, 35, 45];
+
+function subscribeStorage(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
+export default function CounterDashboardPage() {
+  const router = useRouter();
+  const customEtaInputId = useId();
+
+  // Reactive staff auth sync
+  const tokenSnapshot = useSyncExternalStore(
+    subscribeStorage,
+    () => (typeof window !== "undefined" ? localStorage.getItem("staff_token") : null),
+    () => null
+  );
+  const auth = typeof window !== "undefined" ? getStaffAuth() : null;
+
+  const [activeTab, setActiveTab] = useState<Tab>("orders");
+  const [kitchenFilter, setKitchenFilter] = useState<KitchenFilter>("all");
+
+  const [orders, setOrders] = useState<CounterOrder[]>([]);
+  const [reservations, setReservations] = useState<CounterReservation[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string>(() => {
+    // Current date in EAT (UTC+3)
+    const now = new Date();
+    const eatOffset = 3 * 60; // minutes
+    const eatDate = new Date(now.getTime() + (eatOffset + now.getTimezoneOffset()) * 60000);
+    return eatDate.toISOString().split("T")[0];
+  });
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Per-order ETA selection state (orderId -> minutes)
+  const [selectedEtas, setSelectedEtas] = useState<Record<number, number>>({});
+  const [customEtas, setCustomEtas] = useState<Record<number, string>>({});
+
+  // Void modal state
+  const [voidModalOrder, setVoidModalOrder] = useState<CounterOrder | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [isVoiding, setIsVoiding] = useState(false);
+
+  // Action loading state (orderId -> action string)
+  const [actionLoading, setActionLoading] = useState<Record<number, string>>({});
+
+  // Auth verification effect
+  useEffect(() => {
+    const currentAuth = getStaffAuth();
+    if (!currentAuth?.token) {
+      router.replace("/staff/login");
+    }
+  }, [tokenSnapshot, router]);
+
+  // Initial and reactive data load via Promise
+  useEffect(() => {
+    let isMounted = true;
+    const currentAuth = getStaffAuth();
+    if (!currentAuth?.token) return;
+
+    Promise.all([
+      fetchCounterOrders(),
+      fetchCounterReservations(selectedDate),
+    ])
+      .then(([ordersData, reservationsData]) => {
+        if (isMounted) {
+          setOrders(ordersData);
+          setReservations(reservationsData);
+          setIsLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (isMounted) {
+          const msg = err instanceof Error ? err.message : "Failed to load dashboard data";
+          if (msg.includes("log in again") || msg.includes("unauthenticated")) {
+            router.replace("/staff/login");
+          } else {
+            setError(msg);
+          }
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedDate, router]);
+
+  // Auto-poll every 10 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!getStaffAuth()?.token) return;
+      Promise.all([
+        fetchCounterOrders(),
+        fetchCounterReservations(selectedDate),
+      ])
+        .then(([ordersData, reservationsData]) => {
+          setOrders(ordersData);
+          setReservations(reservationsData);
+        })
+        .catch(() => {
+          // silent polling fail
+        });
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [selectedDate]);
+
+  // Manual refresh callback
+  const handleManualRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    setError(null);
+    try {
+      const [ordersData, reservationsData] = await Promise.all([
+        fetchCounterOrders(),
+        fetchCounterReservations(selectedDate),
+      ]);
+      setOrders(ordersData);
+      setReservations(reservationsData);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to refresh data";
+      setError(msg);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [selectedDate]);
+
+  const handleLogout = () => {
+    clearStaffAuth();
+    router.replace("/staff/login");
+  };
+
+
+  // ETA helpers
+  const getEtaForOrder = (orderId: number): number => {
+    if (selectedEtas[orderId]) return selectedEtas[orderId];
+    return 25; // default 25 min
+  };
+
+  const setEtaPreset = (orderId: number, minutes: number) => {
+    setSelectedEtas((prev) => ({ ...prev, [orderId]: minutes }));
+    setCustomEtas((prev) => ({ ...prev, [orderId]: "" }));
+  };
+
+  const handleCustomEtaChange = (orderId: number, value: string) => {
+    setCustomEtas((prev) => ({ ...prev, [orderId]: value }));
+    const parsed = parseInt(value, 10);
+    if (!isNaN(parsed) && parsed > 0) {
+      setSelectedEtas((prev) => ({ ...prev, [orderId]: parsed }));
+    }
+  };
+
+  // Confirm order action
+  const handleConfirmOrder = async (orderId: number) => {
+    const eta = getEtaForOrder(orderId);
+    if (!eta || eta <= 0) {
+      setError("Please select or enter a valid preparation time in minutes.");
+      return;
+    }
+
+    setActionLoading((prev) => ({ ...prev, [orderId]: "confirm" }));
+    setError(null);
+    setSuccessMessage(null);
+
+    try {
+      const updated = await confirmCounterOrder(orderId, eta);
+      setSuccessMessage(
+        `Order #${orderId} confirmed! Receipt ${updated.receipt_number || "issued"} (ETA: ${eta}m)`
+      );
+      await handleManualRefresh();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to confirm order";
+      setError(message);
+    } finally {
+      setActionLoading((prev) => {
+        const next = { ...prev };
+        delete next[orderId];
+        return next;
+      });
+    }
+  };
+
+  // Kitchen status advance action
+  const handleUpdateStatus = async (
+    orderId: number,
+    nextStatus: "preparing" | "ready" | "completed"
+  ) => {
+    setActionLoading((prev) => ({ ...prev, [orderId]: nextStatus }));
+    setError(null);
+    setSuccessMessage(null);
+
+    try {
+      await updateCounterOrderStatus(orderId, nextStatus);
+      const label =
+        nextStatus === "preparing"
+          ? "in preparation"
+          : nextStatus === "ready"
+          ? "marked ready for pickup"
+          : "completed";
+      setSuccessMessage(`Order #${orderId} ${label}.`);
+      await handleManualRefresh();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to update status";
+      setError(message);
+    } finally {
+      setActionLoading((prev) => {
+        const next = { ...prev };
+        delete next[orderId];
+        return next;
+      });
+    }
+  };
+
+  // Void order action
+  const handleOpenVoidModal = (order: CounterOrder) => {
+    setVoidModalOrder(order);
+    setVoidReason("");
+  };
+
+  const handleConfirmVoid = async () => {
+    if (!voidModalOrder) return;
+    if (!voidReason.trim()) {
+      setError("Void reason is required.");
+      return;
+    }
+
+    setIsVoiding(true);
+    setError(null);
+    try {
+      await voidCounterOrder(voidModalOrder.id, voidReason.trim());
+      setSuccessMessage(`Order #${voidModalOrder.id} voided. Receipt preserved in record.`);
+      setVoidModalOrder(null);
+      await handleManualRefresh();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to void order";
+      setError(message);
+    } finally {
+      setIsVoiding(false);
+    }
+  };
+
+  if (!auth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-surface">
+        <p className="text-ink-muted text-sm font-medium animate-pulse">
+          Authenticating station...
+        </p>
+      </div>
+    );
+  }
+
+  // Split orders
+  const pendingOrders = orders.filter((o) => o.status === "pending");
+  const kitchenOrders = orders.filter((o) =>
+    ["confirmed", "preparing", "ready"].includes(o.status)
+  );
+  const filteredKitchenOrders =
+    kitchenFilter === "all"
+      ? kitchenOrders
+      : kitchenOrders.filter((o) => o.status === kitchenFilter);
+
+  return (
+    <div className="min-h-screen bg-surface pb-16">
+      {/* Top Station Bar */}
+      <div className="bg-surface-elevated border-b border-border sticky top-0 z-20 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="font-display font-semibold text-xl text-ink">
+                  Counter &amp; Kitchen Station
+                </h1>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-accent/10 text-accent uppercase tracking-wider">
+                  {auth.role}
+                </span>
+              </div>
+              <p className="text-xs text-ink-muted">
+                Operator: <span className="font-medium text-ink">{auth.username}</span> · Polling every 10s
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleManualRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50"
+            >
+              <svg
+                className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-accent" : "text-ink-muted"}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                />
+              </svg>
+              <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-stone-50 transition-colors"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-6 border-t border-border/60 text-sm font-medium">
+          <button
+            onClick={() => setActiveTab("orders")}
+            className={`py-3 border-b-2 transition-colors flex items-center gap-2 ${
+              activeTab === "orders"
+                ? "border-accent text-accent font-semibold"
+                : "border-transparent text-ink-muted hover:text-ink"
+            }`}
+          >
+            <span>Live Queue &amp; Kitchen</span>
+            <span
+              className={`text-xs px-2 py-0.5 rounded-full ${
+                pendingOrders.length > 0
+                  ? "bg-accent text-white font-bold"
+                  : "bg-stone-200 text-ink"
+              }`}
+            >
+              {pendingOrders.length + kitchenOrders.length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("reservations")}
+            className={`py-3 border-b-2 transition-colors flex items-center gap-2 ${
+              activeTab === "reservations"
+                ? "border-accent text-accent font-semibold"
+                : "border-transparent text-ink-muted hover:text-ink"
+            }`}
+          >
+            <span>Today&apos;s Reservations</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-200 text-ink">
+              {reservations.length}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content Area */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+        {/* Alerts */}
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex justify-between items-center"
+          >
+            <span>{error}</span>
+            <button
+              onClick={() => setError(null)}
+              className="text-red-500 hover:text-red-700 font-bold ml-4"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        {successMessage && (
+          <div
+            role="status"
+            className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex justify-between items-center"
+          >
+            <span>{successMessage}</span>
+            <button
+              onClick={() => setSuccessMessage(null)}
+              className="text-emerald-500 hover:text-emerald-700 font-bold ml-4"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        {isLoading ? (
+          <div className="py-24 text-center">
+            <div className="inline-block w-8 h-8 border-3 border-accent border-t-transparent rounded-full animate-spin mb-3" />
+            <p className="text-ink-muted text-sm font-medium">Loading station data...</p>
+          </div>
+        ) : activeTab === "orders" ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* Left Column: Incoming Pending Orders (5 cols) */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display font-semibold text-lg text-ink">
+                    Incoming Orders
+                  </h2>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                    {pendingOrders.length} pending
+                  </span>
+                </div>
+                <span className="text-xs text-ink-muted">Awaiting confirmation</span>
+              </div>
+
+              {pendingOrders.length === 0 ? (
+                <div className="p-8 bg-surface-elevated border border-dashed border-border rounded-xl text-center text-ink-muted text-sm">
+                  <p className="font-medium text-ink mb-1">No pending orders</p>
+                  <p className="text-xs">New pickup, delivery, and preorder orders will appear here automatically.</p>
+                </div>
+              ) : (
+                pendingOrders.map((order) => {
+                  const currentEta = getEtaForOrder(order.id);
+                  const isConfirming = actionLoading[order.id] === "confirm";
+
+                  return (
+                    <div
+                      key={order.id}
+                      className="bg-surface-elevated border-2 border-amber-300/80 rounded-xl p-5 shadow-xs transition-shadow hover:shadow-md"
+                    >
+                      {/* Order Header */}
+                      <div className="flex items-start justify-between gap-2 mb-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-display font-bold text-base text-ink">
+                              #{order.id}
+                            </span>
+                            <span
+                              className={`text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                                order.order_type === "delivery"
+                                  ? "bg-blue-100 text-blue-800"
+                                  : order.order_type === "reservation_preorder"
+                                  ? "bg-purple-100 text-purple-800"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {order.order_type === "reservation_preorder"
+                                ? "Table Pre-order"
+                                : order.order_type}
+                            </span>
+                          </div>
+                          <div className="text-sm font-medium text-ink mt-1">
+                            {order.customer_name} ·{" "}
+                            <span className="text-ink-muted tabular-nums">
+                              {order.customer_phone}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="text-right">
+                          <div className="font-semibold text-base text-ink tabular-nums">
+                            {formatPrice(order.total_cents, order.currency)}
+                          </div>
+                          <div className="text-[11px] text-ink-muted tabular-nums">
+                            {formatEatTime(order.created_at)}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Order Details: Address or Reservation */}
+                      {order.delivery_address && (
+                        <div className="mb-3 p-2 bg-stone-50 rounded-lg text-xs text-ink-muted flex items-start gap-1.5 border border-border/50">
+                          <span className="font-semibold text-ink">Delivery to:</span>
+                          <span className="text-ink">{order.delivery_address}</span>
+                        </div>
+                      )}
+
+                      {order.reservation_id && (
+                        <div className="mb-3 p-2 bg-purple-50 rounded-lg text-xs text-purple-900 border border-purple-200/60">
+                          Linked to Reservation #{order.reservation_id}
+                        </div>
+                      )}
+
+                      {order.notes && (
+                        <div className="mb-3 p-2 bg-amber-50/60 rounded-lg text-xs text-ink italic border border-amber-200/50">
+                          &ldquo;{order.notes}&rdquo;
+                        </div>
+                      )}
+
+                      {/* Item list */}
+                      <div className="py-2.5 border-y border-border/80 space-y-1.5 my-3">
+                        {order.items.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex justify-between items-center text-xs text-ink"
+                          >
+                            <span className="font-medium">
+                              <span className="font-bold text-accent mr-1.5 tabular-nums">
+                                {item.quantity}×
+                              </span>
+                              {item.item_name || `Item #${item.menu_item_id}`}
+                            </span>
+                            <span className="text-ink-muted tabular-nums font-mono">
+                              {formatPrice(item.line_total_cents, order.currency)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* ETA Selector */}
+                      <div className="mt-3 pt-1">
+                        <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1.5">
+                          Preparation ETA: <span className="text-accent font-bold">{currentEta} min</span>
+                        </label>
+                        <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                          {ETA_PRESETS.map((mins) => (
+                            <button
+                              key={mins}
+                              type="button"
+                              onClick={() => setEtaPreset(order.id, mins)}
+                              className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition-all ${
+                                currentEta === mins && !customEtas[order.id]
+                                  ? "bg-accent text-white border-accent shadow-xs"
+                                  : "bg-white border-border text-ink hover:bg-stone-50"
+                              }`}
+                            >
+                              {mins}m
+                            </button>
+                          ))}
+                          <div className="flex items-center gap-1 ml-auto">
+                            <label htmlFor={`${customEtaInputId}-${order.id}`} className="sr-only">
+                              Custom preparation ETA in minutes for order #{order.id}
+                            </label>
+                            <input
+                              id={`${customEtaInputId}-${order.id}`}
+                              type="number"
+                              min="1"
+                              max="240"
+                              placeholder="Custom m"
+                              value={customEtas[order.id] || ""}
+                              onChange={(e) => handleCustomEtaChange(order.id, e.target.value)}
+                              className="w-20 px-2 py-1 text-xs border border-border rounded-md bg-white text-ink text-center focus:outline-none focus:ring-1 focus:ring-accent"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isConfirming}
+                            onClick={() => handleConfirmOrder(order.id)}
+                            className="flex-1 py-2.5 px-4 bg-accent hover:bg-accent-hover text-white text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                          >
+                            {isConfirming ? (
+                              <span>Confirming &amp; Printing...</span>
+                            ) : (
+                              <>
+                                <span>Confirm &amp; Issue Receipt</span>
+                                <span className="opacity-80">({currentEta}m)</span>
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenVoidModal(order)}
+                            className="py-2.5 px-3 border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium rounded-lg transition-colors"
+                          >
+                            Void
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Right Column: Active Kitchen Queue (7 cols) */}
+            <div className="lg:col-span-7 space-y-4">
+              <div className="flex flex-wrap items-center justify-between pb-2 border-b border-border gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display font-semibold text-lg text-ink">
+                    Kitchen Queue
+                  </h2>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    {kitchenOrders.length} active
+                  </span>
+                </div>
+
+                {/* Sub-status filter buttons */}
+                <div className="flex items-center gap-1 text-xs bg-stone-100 p-1 rounded-lg border border-border/60">
+                  {(["all", "confirmed", "preparing", "ready"] as KitchenFilter[]).map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setKitchenFilter(tab)}
+                      className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors ${
+                        kitchenFilter === tab
+                          ? "bg-white text-ink shadow-xs"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredKitchenOrders.length === 0 ? (
+                <div className="p-12 bg-surface-elevated border border-dashed border-border rounded-xl text-center text-ink-muted text-sm">
+                  <p className="font-medium text-ink mb-1">Queue is clear</p>
+                  <p className="text-xs">
+                    {kitchenFilter === "all"
+                      ? "Confirmed orders in preparation will appear here."
+                      : `No orders currently in '${kitchenFilter}' status.`}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredKitchenOrders.map((order) => {
+                    const isBusy = !!actionLoading[order.id];
+
+                    return (
+                      <div
+                        key={order.id}
+                        className="bg-surface-elevated border border-border rounded-xl p-5 shadow-xs hover:border-border/80 transition-all"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-display font-bold text-base text-ink">
+                                #{order.id}
+                              </span>
+                              {order.receipt_number && (
+                                <span className="text-xs font-mono font-semibold px-2 py-0.5 bg-stone-100 border border-stone-300 rounded text-ink">
+                                  {order.receipt_number}
+                                </span>
+                              )}
+                              {/* Status Badge */}
+                              <span
+                                className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                                  order.status === "confirmed"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : order.status === "preparing"
+                                    ? "bg-blue-100 text-blue-800"
+                                    : "bg-emerald-100 text-emerald-800"
+                                }`}
+                              >
+                                {order.status === "confirmed"
+                                  ? "Queued"
+                                  : order.status}
+                              </span>
+                              <span className="text-xs text-ink-muted">
+                                ({order.order_type})
+                              </span>
+                            </div>
+
+                            <div className="text-sm text-ink mt-1">
+                              <span className="font-medium">{order.customer_name}</span> ·{" "}
+                              <span className="text-ink-muted tabular-nums">
+                                {order.customer_phone}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="text-right">
+                            {order.estimated_minutes && (
+                              <div className="text-xs font-semibold text-accent bg-accent/10 px-2.5 py-1 rounded-md inline-block">
+                                ETA: {order.estimated_minutes} min
+                              </div>
+                            )}
+                            <div className="text-[11px] text-ink-muted mt-1 tabular-nums">
+                              Ordered at {formatEatTime(order.created_at)}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Items list */}
+                        <div className="bg-stone-50/70 rounded-lg p-3 my-3 border border-border/50">
+                          <div className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-1.5">
+                            Ticket Items
+                          </div>
+                          <div className="space-y-1">
+                            {order.items.map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex justify-between items-center text-xs text-ink"
+                              >
+                                <span>
+                                  <span className="font-bold text-accent mr-2 tabular-nums">
+                                    {item.quantity}×
+                                  </span>
+                                  <span className="font-medium">
+                                    {item.item_name || `Item #${item.menu_item_id}`}
+                                  </span>
+                                </span>
+                                <span className="text-ink-muted tabular-nums">
+                                  {formatPrice(item.line_total_cents, order.currency)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Order Footer with One-Click Progression */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                          <div className="text-xs font-semibold text-ink tabular-nums">
+                            Total: {formatPrice(order.total_cents, order.currency)}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {/* Step button based on status */}
+                            {order.status === "confirmed" && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdateStatus(order.id, "preparing")}
+                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors disabled:opacity-50"
+                              >
+                                {isBusy ? "Updating..." : "Start Preparing →"}
+                              </button>
+                            )}
+
+                            {order.status === "preparing" && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdateStatus(order.id, "ready")}
+                                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors disabled:opacity-50"
+                              >
+                                {isBusy ? "Updating..." : "Mark Ready for Pickup →"}
+                              </button>
+                            )}
+
+                            {order.status === "ready" && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdateStatus(order.id, "completed")}
+                                className="px-4 py-2 bg-stone-900 hover:bg-black text-white text-xs font-semibold rounded-lg shadow-xs transition-colors disabled:opacity-50"
+                              >
+                                {isBusy ? "Completing..." : "Complete Order ✓"}
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => handleOpenVoidModal(order)}
+                              className="px-3 py-2 border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium rounded-lg transition-colors"
+                            >
+                              Void
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* Today's Reservations Panel */
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-border">
+              <div>
+                <h2 className="font-display font-semibold text-xl text-ink">
+                  Table Reservations &amp; Pre-orders
+                </h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Coordinate kitchen timing with table seating and guest arrival times.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider">
+                  Date:
+                </label>
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  className="px-3 py-1.5 text-xs font-medium border border-border rounded-lg bg-white text-ink focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+              </div>
+            </div>
+
+            {reservations.length === 0 ? (
+              <div className="p-16 bg-surface-elevated border border-dashed border-border rounded-xl text-center text-ink-muted text-sm">
+                <p className="font-medium text-ink mb-1">No reservations found</p>
+                <p className="text-xs">There are no confirmed bookings scheduled for {selectedDate}.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {reservations.map((res) => (
+                  <div
+                    key={res.id}
+                    className="bg-surface-elevated border border-border rounded-xl p-5 shadow-xs flex flex-col justify-between"
+                  >
+                    <div>
+                      {/* Reservation Header */}
+                      <div className="flex items-start justify-between gap-2 mb-3">
+                        <div>
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-stone-100 text-ink border border-stone-300">
+                            Table {res.table_number}
+                          </span>
+                          <h3 className="font-display font-semibold text-base text-ink mt-2">
+                            {res.customer_name}
+                          </h3>
+                          <p className="text-xs text-ink-muted tabular-nums">
+                            {res.customer_phone}
+                          </p>
+                        </div>
+
+                        <div className="text-right">
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 capitalize">
+                            {res.status}
+                          </span>
+                          <div className="text-xs text-ink-muted mt-1.5 tabular-nums">
+                            Party of <span className="font-bold text-ink">{res.party_size}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Time slot */}
+                      <div className="mb-3 p-2.5 bg-stone-50 rounded-lg text-xs border border-border/60">
+                        <div className="text-ink-muted mb-0.5 font-medium">Seating Window (EAT):</div>
+                        <div className="font-semibold text-ink tabular-nums">
+                          {formatEatTime(res.reservation_start)} – {formatEatTime(res.reservation_end)}
+                        </div>
+                      </div>
+
+                      {res.special_requests && (
+                        <div className="mb-3 p-2 bg-amber-50/80 rounded-lg text-xs text-ink italic border border-amber-200/50">
+                          &ldquo;{res.special_requests}&rdquo;
+                        </div>
+                      )}
+
+                      {/* Associated Pre-orders */}
+                      {res.preorders && res.preorders.length > 0 && (
+                        <div className="mt-4 pt-3 border-t border-border">
+                          <div className="text-[11px] font-semibold text-accent uppercase tracking-wider mb-2 flex items-center justify-between">
+                            <span>Kitchen Pre-order</span>
+                            <span className="text-stone-500 font-normal">
+                              Order #{res.preorders[0].id}
+                            </span>
+                          </div>
+                          {res.preorders.map((po) => (
+                            <div key={po.id} className="space-y-1 text-xs">
+                              <div className="flex items-center gap-2 mb-1.5">
+                                <span className="font-semibold uppercase text-[10px] px-1.5 py-0.2 bg-stone-200 rounded">
+                                  {po.status}
+                                </span>
+                                {po.receipt_number && (
+                                  <span className="font-mono text-[10px] text-ink-muted">
+                                    {po.receipt_number}
+                                  </span>
+                                )}
+                              </div>
+                              {po.items.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="flex justify-between text-xs text-ink"
+                                >
+                                  <span>
+                                    {item.quantity}× {item.item_name || `Item #${item.menu_item_id}`}
+                                  </span>
+                                  <span className="text-ink-muted tabular-nums">
+                                    {formatPrice(item.line_total_cents, po.currency)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-border/60 text-right text-[11px] text-ink-muted">
+                      Reservation #{res.id}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Void Modal Dialog */}
+      {voidModalOrder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="void-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md bg-surface-elevated rounded-2xl border border-border shadow-xl p-6">
+            <h3 id="void-modal-title" className="font-display font-semibold text-xl text-ink mb-1">
+              Void Order #{voidModalOrder.id}
+            </h3>
+            <p className="text-xs text-ink-muted mb-4">
+              Cancelling this order will preserve the receipt record in database and write an immutable audit log.
+            </p>
+
+            <div className="mb-4">
+              <label
+                htmlFor="void-reason-input"
+                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+              >
+                Required Reason for Voiding:
+              </label>
+              <textarea
+                id="void-reason-input"
+                rows={3}
+                required
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+                placeholder="e.g. Customer cancelled, kitchen out of key ingredient..."
+                className="w-full p-3 text-xs border border-border rounded-lg bg-white text-ink focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isVoiding}
+                onClick={() => setVoidModalOrder(null)}
+                className="px-4 py-2 text-xs font-medium rounded-lg border border-border text-ink hover:bg-stone-100 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isVoiding || !voidReason.trim()}
+                onClick={handleConfirmVoid}
+                className="px-4 py-2 text-xs font-semibold rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
+              >
+                {isVoiding ? "Voiding Order..." : "Confirm Void Order"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

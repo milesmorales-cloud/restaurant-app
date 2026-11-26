@@ -1,0 +1,94 @@
+"""Schemas for Counterman API."""
+import datetime as dt
+from typing import List, Optional
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+
+
+
+class OrderItemOut(BaseModel):
+    """Order item output schema."""
+    id: int
+    menu_item_id: int
+    item_name: Optional[str] = None
+    quantity: int
+    unit_price_cents: int
+    line_total_cents: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CounterOrderOut(BaseModel):
+    """Order output schema for counter dashboard."""
+    id: int
+    order_type: str
+    status: str
+    customer_name: str
+    customer_phone: str
+    customer_email: Optional[str] = None
+    delivery_address: Optional[str] = None
+    reservation_id: Optional[int] = None
+    total_cents: int
+    currency: str = "TZS"
+    notes: Optional[str] = None
+    estimated_minutes: Optional[int] = None
+    confirmed_by_id: Optional[int] = None
+    confirmed_at: Optional[str] = None
+    void_reason: Optional[str] = None
+    created_at: str
+    receipt_number: Optional[str] = None
+    items: List[OrderItemOut] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CounterOrderList(BaseModel):
+    """List of orders for counter."""
+    orders: List[CounterOrderOut]
+
+
+class ConfirmOrderRequest(BaseModel):
+    """Request to confirm a pending order."""
+    estimated_minutes: int = Field(..., gt=0, description="Estimated preparation time in minutes")
+
+
+class StatusUpdateRequest(BaseModel):
+    """Request to update order kitchen status."""
+    status: str = Field(..., description="New status: preparing | ready | completed")
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, v: str) -> str:
+        valid = {"preparing", "ready", "completed"}
+        if v not in valid:
+            raise ValueError(f"status must be one of {valid}")
+        return v
+
+
+class VoidOrderRequest(BaseModel):
+    """Request to void an order."""
+    reason: str = Field(..., min_length=1, description="Reason for voiding the order")
+
+
+class ReservationOut(BaseModel):
+    """Reservation output for counter dashboard."""
+    id: int
+    table_id: int
+    table_number: str
+    customer_name: str
+    customer_phone: str
+    customer_email: Optional[str] = None
+    party_size: int
+    reservation_start: str
+    reservation_end: str
+    status: str
+    special_requests: Optional[str] = None
+    preorders: List[CounterOrderOut] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ReservationsListRequest(BaseModel):
+    """Query params for reservations list."""
+    date: Optional[dt.date] = Field(default=None, description="Date in YYYY-MM-DD (defaults to today EAT)")
+
+

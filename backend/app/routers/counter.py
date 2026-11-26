@@ -1,0 +1,72 @@
+"""Counterman API router."""
+from datetime import date
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from app.auth import require_role
+from app.db import get_db
+from app.models.restaurant import User
+from app.schemas.counter import (
+    CounterOrderList, CounterOrderOut, ConfirmOrderRequest,
+    StatusUpdateRequest, VoidOrderRequest, ReservationOut
+)
+from app.services.counter_service import (
+    list_orders, confirm_order, update_order_status, void_order, list_reservations_for_date
+)
+
+router = APIRouter(prefix="/api/counter", tags=["counter"])
+
+
+@router.get("/orders", response_model=CounterOrderList)
+def get_orders(
+    status: Optional[str] = Query(None, description="Filter by status: pending | confirmed | preparing | ready | completed | cancelled"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    """List orders with optional status filter, newest first."""
+    orders = list_orders(db, status_filter=status)
+    return CounterOrderList(orders=orders)
+
+
+@router.post("/orders/{order_id}/confirm", response_model=CounterOrderOut)
+def confirm_order_route(
+    order_id: int,
+    request: ConfirmOrderRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    """Confirm a pending order: sets ETA, creates immutable receipt, writes audit log."""
+    return confirm_order(db, order_id, request, current_user)
+
+
+@router.patch("/orders/{order_id}/status", response_model=CounterOrderOut)
+def update_order_status_route(
+    order_id: int,
+    request: StatusUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    """Advance order kitchen status: confirmed -> preparing -> ready -> completed."""
+    return update_order_status(db, order_id, request, current_user)
+
+
+@router.post("/orders/{order_id}/void", response_model=CounterOrderOut)
+def void_order_route(
+    order_id: int,
+    request: VoidOrderRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    """Void an order (cancel with required reason), preserves receipt, writes audit log."""
+    return void_order(db, order_id, request, current_user)
+
+
+@router.get("/reservations", response_model=list[ReservationOut])
+def get_reservations(
+    date: Optional[date] = Query(None, description="Date in YYYY-MM-DD (defaults to today EAT)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    """List reservations for a given date for kitchen/seating coordination."""
+    return list_reservations_for_date(db, date)
