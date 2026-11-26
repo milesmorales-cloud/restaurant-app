@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import List
 
 from sqlalchemy import (
     Boolean,
@@ -8,8 +9,9 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    TypeDecorator,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY as PG_ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -17,6 +19,34 @@ from app.db import Base
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+class ArrayType(TypeDecorator):
+    """Custom type that uses PostgreSQL ARRAY and SQLite JSON."""
+
+    impl = Text
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        if dialect.name == "postgresql":
+            return dialect.type_descriptor(PG_ARRAY(String(32)))
+        return dialect.type_descriptor(Text)
+
+    def process_bind_param(self, value: List[str] | None, dialect):
+        if value is None:
+            return None
+        if dialect.name == "postgresql":
+            return value
+        import json
+        return json.dumps(value)
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return []
+        if dialect.name == "postgresql":
+            return value
+        import json
+        return json.loads(value)
 
 
 class Category(Base):
@@ -41,7 +71,7 @@ class MenuItem(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), default="TZS", nullable=False)
-    dietary_tags: Mapped[list[str]] = mapped_column(ARRAY(String(32)), default=list, nullable=False)
+    dietary_tags: Mapped[List[str]] = mapped_column(ArrayType, default=list, nullable=False)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     is_available: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

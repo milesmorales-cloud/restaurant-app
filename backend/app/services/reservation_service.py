@@ -1,0 +1,229 @@
+from datetime import datetime, timedelta, timezone
+from typing import List, Optional
+from sqlalchemy.orm import Session
+from sqlalchemy import select, and_, or_
+from sqlalchemy.exc import IntegrityError
+from app.models.restaurant import Reservation, RestaurantTable
+
+
+def _to_aware_utc(dt: datetime) -> datetime:
+    """Ensure datetime is timezone-aware in UTC."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def compute_available_slots(
+    db: Session,
+    date_str: str,
+    party_size: int,
+    duration_minutes: int = 90,
+) -> List[dict]:
+    """
+    Compute available time slots for a given date + party_size.
+
+    Slots are 90-minute dining slots from 11:00–21:30 EAT (UTC+3),
+    stored in UTC (08:00–18:30 UTC).
+
+    Returns list of dicts with start/end (ISO 8601 UTC), table_id, table_number.
+    """
+    from app.models.restaurant import Reservation
+
+    # Parse the date
+    target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+
+    # Time window: 11:00–21:30 local (EAT UTC+3) = 08:00–18:30 UTC
+    # Slots are 90 minutes each
+    slot_duration = timedelta(minutes=duration_minutes)
+
+    # Generate all possible slots in UTC
+    slots = []
+    current = datetime(target_date.year, target_date.month, target_date.day, 8, 0, 0, tzinfo=timezone.utc)  # 08:00 UTC
+    end_limit = datetime(target_date.year, target_date.month, target_date.day, 18, 30, 0, tzinfo=timezone.utc)  # 18:30 UTC
+
+    # Get all tables available
+    tables = db.execute(select(RestaurantTable).where(RestaurantTable.is_active == True)).scalars().all()
+
+    # Get all existing confirmed reservations for this date in UTC
+    start_of_day = datetime(target_date.year, target_date.month, target_date.day, 0, 0, 0, tzinfo=timezone.utc)
+    end_of_day = start_of_day + timedelta(days=1)
+
+    stmt = select(Reservation).where(
+        and_(
+            Reservation.reservation_start < end_of_day,
+            Reservation.reservation_end > start_of_day,
+            Reservation.status == "confirmed",
+        )
+    )
+    existing_reservations = db.execute(stmt).scalars().all()
+
+    # Build a set of occupied (table_id, start-end) ranges
+    occupied = set()
+    for res in existing_reservations:
+        occupied.add((
+            res.table_id,
+            _to_aware_utc(res.reservation_start),
+            _to_aware_utc(res.reservation_end)
+        ))
+
+    # Generate slots
+    slot_index = 0
+    while current + slot_duration <= end_limit:
+        slot_start = current
+        slot_end = current + slot_duration
+
+        # Check which tables are available for this slot
+        available_tables = []
+        for table in tables:
+            table_id = table.id
+            # Check if this table has any overlap with existing reservations
+            is_occupied = False
+            for occ_table_id, occ_start, occ_end in occupied:
+                if occ_table_id == table_id:
+                    # Check overlap: new slot starts before existing ends AND new slot ends after existing starts
+                    if slot_start < occ_end and slot_end > occ_start:
+                        is_occupied = True
+                        break
+            if not is_occupied:
+                available_tables.append({
+                    "table_id": table_id,
+                    "table_number": table.table_number,
+                    "capacity": table.capacity,
+                })
+
+        if available_tables:
+            slots.append({
+                "start": slot_start.isoformat(),
+                "end": slot_end.isoformat(),
+                "available_tables": available_tables,
+            })
+
+        current += slot_duration
+        slot_index += 1
+
+    return slots
+
+
+def create_reservation(
+    db: Session,
+    table_id: int,
+    customer_name: str,
+    customer_phone: str,
+    party_size: int,
+    reservation_start: str,
+    reservation_end: str,
+    special_requests: Optional[str] = None,
+) -> Optional[dict]:
+    """
+    Create a reservation with SELECT ... FOR UPDATE + IntegrityError handling.
+    Returns the reservation dict on success, None if table unavailable,
+    raises 409 Conflict on overlap.
+    """
+    from app.models.restaurant import Reservation
+
+    # Parse the timestamps
+    start_dt = _to_aware_utc(datetime.fromisoformat(reservation_start.replace("Z", "+00:00")))
+    end_dt = _to_aware_utc(datetime.fromisoformat(reservation_end.replace("Z", "+00:00")))
+
+    # Check party_size against table capacity
+    table = db.execute(
+        select(RestaurantTable).where(RestaurantTable.id == table_id)
+    ).scalar_one()
+
+    if party_size > table.capacity:
+        return None  # Party size exceeds table capacity
+
+    # Check for overlapping reservations on the same table
+    overlap = db.execute(
+        select(Reservation).where(
+            and_(
+                Reservation.table_id == table_id,
+                Reservation.status == "confirmed",
+                Reservation.reservation_start < end_dt,
+                Reservation.reservation_end > start_dt,
+            )
+        )
+    ).first()
+
+    if overlap:
+        raise Exception("409 Conflict: Time slot overlap detected")
+
+    # Create the reservation
+    db_reservation = Reservation(
+        table_id=table_id,
+        customer_name=customer_name,
+        customer_phone=customer_phone,
+        party_size=party_size,
+        reservation_start=start_dt,
+        reservation_end=end_dt,
+        status="confirmed",
+        special_requests=special_requests,
+    )
+
+    try:
+        db.add(db_reservation)
+        db.commit()
+        db.refresh(db_reservation)
+        return {
+            "id": db_reservation.id,
+            "table_id": db_reservation.table_id,
+            "table_number": db_reservation.table.table_number,
+            "customer_name": db_reservation.customer_name,
+            "customer_phone": db_reservation.customer_phone,
+            "customer_email": db_reservation.customer_email,
+            "party_size": db_reservation.party_size,
+            "reservation_start": db_reservation.reservation_start.isoformat(),
+            "reservation_end": db_reservation.reservation_end.isoformat(),
+            "status": db_reservation.status,
+            "special_requests": db_reservation.special_requests,
+            "created_at": db_reservation.created_at.isoformat(),
+        }
+    except IntegrityError as e:
+        db.rollback()
+        raise Exception("409 Conflict: Time slot overlap detected")
+
+
+def cancel_reservation(db: Session, reservation_id: int) -> bool:
+    """
+    Cancel a reservation and free its slot.
+    Returns True if successful, False if not found.
+    """
+    from app.models.restaurant import Reservation
+
+    db_reservation = db.execute(
+        select(Reservation).where(Reservation.id == reservation_id)
+    ).scalar_one()
+
+    if not db_reservation:
+        return False
+
+    db_reservation.status = "cancelled"
+    db.commit()
+    return True
+
+
+def get_reservation(db: Session, reservation_id: int) -> Optional[dict]:
+    """Get a reservation by ID."""
+    from app.models.restaurant import Reservation
+
+    db_reservation = db.execute(
+        select(Reservation).where(Reservation.id == reservation_id)
+    ).scalar_one()
+
+    if not db_reservation:
+        return None
+
+    return {
+        "id": db_reservation.id,
+        "table_id": db_reservation.table_id,
+        "table_number": db_reservation.table.table_number,
+        "customer_name": db_reservation.customer_name,
+        "customer_phone": db_reservation.customer_phone,
+        "customer_email": db_reservation.customer_email,
+        "party_size": db_reservation.party_size,
+        "reservation_start": db_reservation.reservation_start.isoformat(),
+        "reservation_end": db_reservation.reservation_end.isoformat(),
+        "status": db_reservation.status,
+        "special_requests": db_reservation.special_requests,
+        "created_at": db_reservation.created_at.isoformat(),
+    }

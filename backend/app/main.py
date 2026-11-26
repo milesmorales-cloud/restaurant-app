@@ -6,6 +6,9 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 
+# Import routers
+from app.routers import menu, reservations
+
 app = FastAPI(title="Restaurant Menu & Reservation API")
 
 app.add_middleware(
@@ -24,3 +27,8 @@ def health(db: Session = Depends(get_db)):
         return {"status": "ok", "db": "connected"}
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"DB unavailable: {exc}")
+
+
+# Include routers
+app.include_router(menu.router)
+app.include_router(reservations.router)
