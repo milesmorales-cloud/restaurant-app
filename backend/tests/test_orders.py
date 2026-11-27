@@ -359,3 +359,49 @@ def test_get_order(client, db_session):
     assert data["customer_name"] == "Get Test"
     assert data["total_cents"] == 14000
     assert len(data["items"]) == 1
+    assert "estimated_minutes" in data
+    assert "confirmed_at" in data
+    assert "void_reason" in data
+    assert data["estimated_minutes"] is None
+    assert data["confirmed_at"] is None
+    assert data["void_reason"] is None
+
+
+def test_get_order_with_eta_and_confirmed_at(client, db_session):
+    category = Category(name="Mains", slug=_make_unique_slug("mains", "get_eta"), display_order=1, is_active=True)
+    db_session.add(category)
+    db_session.commit()
+
+    item = MenuItem(category_id=category.id, name="Soup", price_cents=5000, currency="TZS", is_available=True)
+    db_session.add(item)
+    db_session.commit()
+
+    # Create order
+    create_res = client.post(
+        "/api/orders/",
+        json={
+            "order_type": "pickup",
+            "customer_name": "ETA Test",
+            "customer_phone": "+1234567890",
+            "items": [{"menu_item_id": item.id, "quantity": 1}],
+        },
+    )
+    assert create_res.status_code == 201
+    order_id = create_res.json()["id"]
+
+    # Directly simulate counter confirmation
+    from app.models.order import Order
+    from datetime import datetime, timezone
+    order = db_session.get(Order, order_id)
+    order.status = "confirmed"
+    order.estimated_minutes = 25
+    order.confirmed_at = datetime.now(timezone.utc)
+    db_session.commit()
+
+    # Customer fetches order
+    res = client.get(f"/api/orders/{order_id}")
+    assert res.status_code == 200
+    order_data = res.json()
+    assert order_data["status"] == "confirmed"
+    assert order_data["estimated_minutes"] == 25
+    assert order_data["confirmed_at"] is not None

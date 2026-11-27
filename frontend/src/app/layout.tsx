@@ -51,6 +51,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="px-6 py-8 text-center text-xs text-ink-muted border-t border-border">
             <p>Saffron & Stone · Dar es Salaam, Tanzania</p>
             <p className="mt-1">© 2026 All rights reserved.</p>
+            <div className="mt-3">
+              <Link
+                href="/staff/login"
+                className="text-xs text-ink-muted/70 hover:text-accent transition-colors underline-offset-4 hover:underline"
+              >
+                Staff Portal
+              </Link>
+            </div>
           </footer>
         </CartProvider>
       </body>

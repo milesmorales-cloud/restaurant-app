@@ -81,6 +81,9 @@ export interface OrderOut {
   total_cents: number;
   currency: string;
   notes?: string;
+  estimated_minutes?: number | null;
+  confirmed_at?: string | null;
+  void_reason?: string | null;
   created_at: string;
   items: OrderItemOut[];
 }

@@ -128,6 +128,9 @@ def create_order(db: Session, order_data: OrderCreate) -> OrderOut:
         total_cents=db_order.total_cents,
         currency=db_order.currency,
         notes=db_order.notes,
+        estimated_minutes=db_order.estimated_minutes,
+        confirmed_at=db_order.confirmed_at.isoformat() if db_order.confirmed_at else None,
+        void_reason=db_order.void_reason,
         created_at=db_order.created_at.isoformat(),
         items=items_out,
     )
@@ -137,7 +140,7 @@ def get_order(db: Session, order_id: int) -> Optional[OrderOut]:
     """Get an order by ID with its items."""
     db_order = db.execute(
         select(Order).where(Order.id == order_id)
-    ).scalar_one()
+    ).scalar_one_or_none()
 
     if not db_order:
         return None
@@ -165,6 +168,9 @@ def get_order(db: Session, order_id: int) -> Optional[OrderOut]:
         total_cents=db_order.total_cents,
         currency=db_order.currency,
         notes=db_order.notes,
+        estimated_minutes=db_order.estimated_minutes,
+        confirmed_at=db_order.confirmed_at.isoformat() if db_order.confirmed_at else None,
+        void_reason=db_order.void_reason,
         created_at=db_order.created_at.isoformat(),
         items=items_out,
     )
@@ -177,11 +183,13 @@ def cancel_order(db: Session, order_id: int) -> bool:
     """
     db_order = db.execute(
         select(Order).where(Order.id == order_id)
-    ).scalar_one()
+    ).scalar_one_or_none()
 
     if not db_order:
         return False
 
     db_order.status = "cancelled"
+    if not db_order.void_reason:
+        db_order.void_reason = "Cancelled by customer"
     db.commit()
     return True

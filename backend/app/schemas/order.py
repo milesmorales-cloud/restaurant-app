@@ -60,7 +60,10 @@ class OrderOut(BaseModel):
     reservation_id: Optional[int]
     total_cents: int
     currency: str
-    notes: Optional[str]
+    notes: Optional[str] = None
+    estimated_minutes: Optional[int] = None
+    confirmed_at: Optional[str] = None  # ISO 8601 UTC
+    void_reason: Optional[str] = None
     created_at: str  # ISO 8601 UTC
     items: List[OrderItemOut]
 

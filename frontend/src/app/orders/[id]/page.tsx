@@ -4,10 +4,9 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { fetchOrder, cancelOrder } from "@/lib/api";
 import { formatPrice } from "@/lib/api";
+import { OrderOut, OrderType } from "@/types/api";
 import { Button } from "glisse";
 import Link from "next/link";
-
-type OrderType = "pickup" | "delivery" | "reservation_preorder";
 
 const ORDER_TYPE_LABELS: Record<OrderType, string> = {
   pickup: "Pickup / Takeaway",
@@ -16,7 +15,7 @@ const ORDER_TYPE_LABELS: Record<OrderType, string> = {
 };
 
 const STATUS_LABELS: Record<string, string> = {
-  pending: "Pending",
+  pending: "Pending Confirmation",
   confirmed: "Confirmed",
   preparing: "Preparing",
   ready: "Ready for Pickup",
@@ -25,58 +24,106 @@ const STATUS_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-const STATUS_COLORS: Record<string, string> = {
-  pending: "bg-amber-100 text-amber-800",
-  confirmed: "bg-blue-100 text-blue-800",
-  preparing: "bg-sky-100 text-sky-800",
-  ready: "bg-emerald-100 text-emerald-800",
-  out_for_delivery: "bg-purple-100 text-purple-800",
-  completed: "bg-emerald-100 text-emerald-800",
-  cancelled: "bg-rose-100 text-rose-800",
+const STATUS_BADGE_STYLES: Record<string, string> = {
+  pending: "bg-amber-100/90 text-amber-900 border border-amber-300/60",
+  confirmed: "bg-blue-100/90 text-blue-900 border border-blue-300/60",
+  preparing: "bg-sky-100/90 text-sky-900 border border-sky-300/60",
+  ready: "bg-emerald-100/90 text-emerald-900 border border-emerald-300/60",
+  out_for_delivery: "bg-purple-100/90 text-purple-900 border border-purple-300/60",
+  completed: "bg-emerald-100/90 text-emerald-900 border border-emerald-300/60",
+  cancelled: "bg-rose-100/90 text-rose-900 border border-rose-300/60",
 };
+
+interface TrackerStep {
+  key: string;
+  label: string;
+  sublabel: string;
+}
+
+const TRACKER_STEPS: TrackerStep[] = [
+  { key: "placed", label: "Order Placed", sublabel: "Received by restaurant" },
+  { key: "confirmed", label: "Confirmed", sublabel: "Kitchen accepted" },
+  { key: "preparing", label: "Preparing", sublabel: "Cooking in progress" },
+  { key: "ready", label: "Ready", sublabel: "Ready for pickup / handover" },
+  { key: "completed", label: "Completed", sublabel: "Fulfilled" },
+];
+
+function getStepIndex(status: string): number {
+  switch (status) {
+    case "pending":
+      return 0;
+    case "confirmed":
+      return 1;
+    case "preparing":
+      return 2;
+    case "ready":
+    case "out_for_delivery":
+      return 3;
+    case "completed":
+      return 4;
+    default:
+      return -1;
+  }
+}
 
 export default function OrderDetailPage() {
   const params = useParams();
   const orderId = params.id ? Number(params.id) : null;
-  const [order, setOrder] = useState<{
-    id: number;
-    order_type: OrderType;
-    status: string;
-    customer_name: string;
-    customer_phone: string;
-    customer_email?: string;
-    delivery_address?: string;
-    reservation_id?: number;
-    total_cents: number;
-    currency: string;
-    notes?: string;
-    created_at: string;
-    items: { id: number; menu_item_id: number; quantity: number; unit_price_cents: number; line_total_cents: number }[];
-  } | null>(null);
+  const [order, setOrder] = useState<OrderOut | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCancelling, setIsCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Initial load
   useEffect(() => {
     if (!orderId) return;
 
-    const loadOrder = async () => {
-      try {
-        const data = await fetchOrder(orderId);
+    let isMounted = true;
+
+    fetchOrder(orderId)
+      .then((data) => {
+        if (!isMounted) return;
         if (!data) {
           setError("Order not found");
-          return;
+        } else {
+          setOrder(data);
         }
-        setOrder(data);
-      } catch {
+      })
+      .catch(() => {
+        if (!isMounted) return;
         setError("Failed to load order");
-      } finally {
-        setIsLoading(false);
-      }
-    };
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
 
-    loadOrder();
+    return () => {
+      isMounted = false;
+    };
   }, [orderId]);
+
+  // Automatic polling every 5s while in active status
+  useEffect(() => {
+    if (!orderId || !order) return;
+
+    const activeStatuses = ["pending", "confirmed", "preparing", "ready"];
+    if (!activeStatuses.includes(order.status)) {
+      return;
+    }
+
+    const intervalId = setInterval(async () => {
+      try {
+        const freshOrder = await fetchOrder(orderId);
+        if (freshOrder) {
+          setOrder(freshOrder);
+        }
+      } catch {
+        // Keep existing order state on transient network errors
+      }
+    }, 5000);
+
+    return () => clearInterval(intervalId);
+  }, [orderId, order]);
 
   const handleCancel = async () => {
     if (!orderId || !confirm("Are you sure you want to cancel this order?")) return;
@@ -94,9 +141,9 @@ export default function OrderDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+      <div className="max-w-3xl mx-auto px-4 py-20 text-center">
         <div className="animate-spin rounded-full h-12 w-12 border-4 border-accent border-t-transparent mx-auto mb-4" />
-        <p className="text-ink-muted">Loading order...</p>
+        <p className="text-ink-muted font-medium">Loading your order details...</p>
       </div>
     );
   }
@@ -117,17 +164,22 @@ export default function OrderDetailPage() {
 
   const formatDate = (iso: string) => {
     return new Date(iso).toLocaleDateString("en-TZ", {
-      weekday: "long",
-      month: "long",
+      weekday: "short",
+      month: "short",
       day: "numeric",
-      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
-  const canCancel = ["pending", "confirmed", "preparing"].includes(order.status);
+  const currentStep = getStepIndex(order.status);
+  const isCancelled = order.status === "cancelled";
+  const canCancel = order.status === "pending";
+  const isActivelyTracking = ["pending", "confirmed", "preparing", "ready"].includes(order.status);
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
+    <div className="max-w-3xl mx-auto px-4 py-8">
+      {/* Top Navigation */}
       <header className="mb-8">
         <Link
           href="/menu"
@@ -138,49 +190,257 @@ export default function OrderDetailPage() {
           </svg>
           Back to Menu
         </Link>
-        <div className="flex items-center justify-between gap-4">
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl font-medium text-ink">Order #{order.id}</h1>
-            <p className="text-ink-muted mt-1">Placed on {formatDate(order.created_at)}</p>
+            <div className="flex items-center gap-3">
+              <h1 className="font-display text-3xl font-medium text-ink">Order #{order.id}</h1>
+              {isActivelyTracking && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  Live Status
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-ink-muted mt-1">Placed on {formatDate(order.created_at)}</p>
           </div>
-          <span className={`px-3 py-1 rounded-full text-sm font-medium ${STATUS_COLORS[order.status] || "bg-stone-100 text-stone-800"}`}>
-            {STATUS_LABELS[order.status] || order.status}
-          </span>
+          <div>
+            <span
+              className={`inline-block px-3.5 py-1.5 rounded-full text-sm font-medium tracking-wide ${
+                STATUS_BADGE_STYLES[order.status] || "bg-stone-100 text-stone-800"
+              }`}
+            >
+              {STATUS_LABELS[order.status] || order.status}
+            </span>
+          </div>
         </div>
       </header>
 
+      {/* Visual Progress Tracker or Cancelled State */}
+      {isCancelled ? (
+        <section className="bg-rose-50/90 border border-rose-200 rounded-2xl p-6 mb-8">
+          <div className="flex items-start gap-4">
+            <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </div>
+            <div className="space-y-1">
+              <h2 className="font-display text-lg font-medium text-rose-950">Order Cancelled</h2>
+              {order.void_reason ? (
+                <p className="text-sm text-rose-800">
+                  <span className="font-semibold">Reason:</span> {order.void_reason}
+                </p>
+              ) : (
+                <p className="text-sm text-rose-700">This order has been cancelled.</p>
+              )}
+              <p className="text-xs text-rose-600/90 pt-1">
+                If you believe this was an error, please visit the counter or call us directly.
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="bg-surface-elevated border border-border rounded-2xl p-6 sm:p-8 mb-8 shadow-xs">
+          {/* Active Status Callout / ETA Highlight */}
+          {order.estimated_minutes ? (
+            <div className="mb-6 p-4 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wider font-semibold text-amber-800">Estimated Wait Time</p>
+                  <p className="text-sm text-amber-950">
+                    Kitchen estimate:{" "}
+                    <span className="font-display tabular-nums font-bold text-accent">
+                      ~{order.estimated_minutes} minutes
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <span className="hidden sm:inline-flex text-xs text-amber-800/80 font-medium bg-amber-100/60 px-2.5 py-1 rounded-full">
+                Auto-refreshing every 5s
+              </span>
+            </div>
+          ) : order.status === "pending" ? (
+            <div className="mb-6 p-4 rounded-xl bg-stone-50 border border-stone-200/80 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                </svg>
+              </div>
+              <p className="text-sm text-ink-muted">
+                <span className="font-medium text-ink">Awaiting Counter Confirmation:</span> The kitchen will review
+                your order and assign an estimated wait time momentarily.
+              </p>
+            </div>
+          ) : null}
+
+          {/* Stepper Progression */}
+          <div className="relative">
+            {/* Desktop / Tablet Stepper */}
+            <div className="hidden md:grid grid-cols-5 gap-2 relative">
+              {/* Connecting progress bar track */}
+              <div
+                className="absolute top-4 left-[10%] right-[10%] h-0.5 bg-border -z-0"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full bg-accent transition-all duration-500"
+                  style={{
+                    width: `${Math.min(100, (Math.max(0, currentStep) / (TRACKER_STEPS.length - 1)) * 100)}%`,
+                  }}
+                />
+              </div>
+
+              {TRACKER_STEPS.map((step, idx) => {
+                const isPassed = idx < currentStep;
+                const isCurrent = idx === currentStep;
+
+                return (
+                  <div key={step.key} className="flex flex-col items-center text-center relative z-10 px-1">
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold transition-all duration-300 ${
+                        isPassed
+                          ? "bg-accent text-white"
+                          : isCurrent
+                          ? "bg-accent text-white ring-4 ring-accent/20 scale-110 shadow-sm"
+                          : "bg-surface-elevated text-ink-muted border border-border"
+                      }`}
+                    >
+                      {isPassed ? (
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                      ) : (
+                        <span>{idx + 1}</span>
+                      )}
+                    </div>
+                    <div className="mt-3">
+                      <p
+                        className={`text-xs font-medium tracking-tight ${
+                          isCurrent ? "text-accent font-semibold" : isPassed ? "text-ink" : "text-ink-muted"
+                        }`}
+                      >
+                        {step.label}
+                      </p>
+                      {step.key === "confirmed" && order.estimated_minutes && (
+                        <span className="inline-block mt-0.5 text-[11px] font-semibold text-accent font-display tabular-nums">
+                          ~{order.estimated_minutes}m ETA
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Mobile Vertical Stepper */}
+            <div className="md:hidden space-y-4">
+              {TRACKER_STEPS.map((step, idx) => {
+                const isPassed = idx < currentStep;
+                const isCurrent = idx === currentStep;
+
+                return (
+                  <div key={step.key} className="flex items-start gap-3.5">
+                    <div className="relative flex flex-col items-center">
+                      <div
+                        className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold ${
+                          isPassed
+                            ? "bg-accent text-white"
+                            : isCurrent
+                            ? "bg-accent text-white ring-4 ring-accent/20"
+                            : "bg-surface text-ink-muted border border-border"
+                        }`}
+                      >
+                        {isPassed ? (
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                        ) : (
+                          <span>{idx + 1}</span>
+                        )}
+                      </div>
+                      {idx < TRACKER_STEPS.length - 1 && (
+                        <div
+                          className={`w-0.5 h-6 mt-1 ${isPassed ? "bg-accent" : "bg-border"}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
+                    <div className="pt-0.5">
+                      <div className="flex items-center gap-2">
+                        <p
+                          className={`text-sm ${
+                            isCurrent ? "font-semibold text-accent" : isPassed ? "font-medium text-ink" : "text-ink-muted"
+                          }`}
+                        >
+                          {step.label}
+                        </p>
+                        {step.key === "confirmed" && order.estimated_minutes && (
+                          <span className="text-xs font-semibold text-accent bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full font-display tabular-nums">
+                            ETA: ~{order.estimated_minutes} min
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-ink-muted mt-0.5">{step.sublabel}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Order Details & Summary */}
       <div className="space-y-6">
         {/* Order Type & Details */}
         <section className="bg-surface-elevated border border-border rounded-2xl p-6">
-          <div className="grid md:grid-cols-2 gap-6">
+          <div className="grid sm:grid-cols-2 gap-6">
             <div>
-              <h2 className="font-display text-lg font-medium text-ink mb-3">Order Type</h2>
-              <p className="text-ink">{ORDER_TYPE_LABELS[order.order_type]}</p>
+              <h2 className="font-display text-lg font-medium text-ink mb-2">Order Information</h2>
+              <div className="space-y-1 text-sm text-ink">
+                <p>
+                  <span className="text-ink-muted">Type:</span>{" "}
+                  <span className="font-medium">{ORDER_TYPE_LABELS[order.order_type] || order.order_type}</span>
+                </p>
+                {order.order_type === "delivery" && order.delivery_address && (
+                  <p>
+                    <span className="text-ink-muted">Delivery Address:</span> {order.delivery_address}
+                  </p>
+                )}
+                {order.order_type === "reservation_preorder" && order.reservation_id && (
+                  <p>
+                    <span className="text-ink-muted">Reservation Table:</span>{" "}
+                    <span className="font-display tabular-nums font-semibold text-accent">#{order.reservation_id}</span>
+                  </p>
+                )}
+                {order.confirmed_at && (
+                  <p>
+                    <span className="text-ink-muted">Confirmed At:</span> {formatDate(order.confirmed_at)}
+                  </p>
+                )}
+              </div>
             </div>
+
             <div>
-              <h2 className="font-display text-lg font-medium text-ink mb-3">Customer</h2>
-              <div className="space-y-1 text-ink">
+              <h2 className="font-display text-lg font-medium text-ink mb-2">Customer Details</h2>
+              <div className="space-y-1 text-sm text-ink">
                 <p className="font-medium">{order.customer_name}</p>
-                <p>{order.customer_phone}</p>
-                {order.customer_email && <p>{order.customer_email}</p>}
+                <p className="text-ink-muted">{order.customer_phone}</p>
+                {order.customer_email && <p className="text-ink-muted">{order.customer_email}</p>}
               </div>
             </div>
-            {order.order_type === "delivery" && order.delivery_address && (
-              <div className="md:col-span-2">
-                <h2 className="font-display text-lg font-medium text-ink mb-3">Delivery Address</h2>
-                <p className="text-ink">{order.delivery_address}</p>
-              </div>
-            )}
-            {order.order_type === "reservation_preorder" && order.reservation_id && (
-              <div className="md:col-span-2">
-                <h2 className="font-display text-lg font-medium text-ink mb-3">Reservation ID</h2>
-                <p className="font-display tabular-nums font-medium text-accent text-xl">#{order.reservation_id}</p>
-              </div>
-            )}
+
             {order.notes && (
-              <div className="md:col-span-2">
-                <h2 className="font-display text-lg font-medium text-ink mb-3">Notes</h2>
-                <p className="text-ink-muted">{order.notes}</p>
+              <div className="sm:col-span-2 pt-2 border-t border-border">
+                <h3 className="text-xs uppercase tracking-wider font-semibold text-ink-muted mb-1">Customer Notes</h3>
+                <p className="text-sm text-ink bg-surface p-3 rounded-lg border border-border">{order.notes}</p>
               </div>
             )}
           </div>
@@ -188,10 +448,13 @@ export default function OrderDetailPage() {
 
         {/* Items */}
         <section className="bg-surface-elevated border border-border rounded-2xl p-6">
-          <h2 className="font-display text-lg font-medium text-ink mb-4">Items</h2>
+          <h2 className="font-display text-lg font-medium text-ink mb-4">Ordered Items</h2>
           <div className="space-y-3">
             {order.items.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-4 py-3 border-b border-border last:border-0">
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-4 py-3 border-b border-border last:border-0"
+              >
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-ink">Menu Item #{item.menu_item_id}</p>
                   <p className="text-sm text-ink-muted font-display tabular-nums">
@@ -204,46 +467,29 @@ export default function OrderDetailPage() {
               </div>
             ))}
           </div>
-        </section>
 
-        {/* Total */}
-        <section className="bg-surface-elevated border border-border rounded-2xl p-6">
-          <div className="flex items-center justify-between">
-            <span className="font-display text-xl font-medium text-ink">Total</span>
+          <div className="mt-6 pt-4 border-t border-border flex items-center justify-between">
+            <span className="font-display text-lg font-medium text-ink">Total</span>
             <span className="font-display tabular-nums text-2xl font-bold text-accent">
               {formatPrice(order.total_cents, order.currency)}
             </span>
           </div>
         </section>
 
-        {/* Cancel Button */}
+        {/* Customer Actions */}
         {canCancel && (
-          <div className="text-center">
+          <div className="text-center pt-2">
             <Button
               variant="glass"
-              className="px-8 py-3"
+              className="px-8 py-3 text-sm text-rose-700 hover:text-rose-800 border-rose-200"
               onClick={handleCancel}
               disabled={isCancelling}
             >
-              {isCancelling ? "Cancelling..." : "Cancel Order"}
+              {isCancelling ? "Cancelling Order..." : "Cancel Order"}
             </Button>
-            <p className="mt-2 text-sm text-ink-muted">
-              Cancellation may not be possible once preparation has started
+            <p className="mt-2 text-xs text-ink-muted">
+              Orders can be cancelled while in pending status prior to kitchen confirmation.
             </p>
-          </div>
-        )}
-
-        {!canCancel && order.status !== "cancelled" && (
-          <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl text-center">
-            <p className="text-sm text-ink-muted">
-              This order can no longer be cancelled (status: {STATUS_LABELS[order.status] || order.status})
-            </p>
-          </div>
-        )}
-
-        {order.status === "cancelled" && (
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-center">
-            <p className="text-sm text-rose-800 font-medium">This order has been cancelled</p>
           </div>
         )}
       </div>
