@@ -1,6 +1,6 @@
 """Admin router strictly guarded by require_role('admin')."""
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, status, UploadFile, File
 from sqlalchemy.orm import Session
 
 from app.auth import require_role
@@ -11,6 +11,7 @@ from app.schemas.admin import (
     AdminMenuItemCreate, AdminMenuItemUpdate, AdminMenuItemOut,
     FinanceSummaryOut, ExpenseCreate, ExpenseOut,
     AdminReceiptOut, AdminAuditLogOut,
+    ImageUploadResponse,
 )
 from app.services import admin_service
 
@@ -83,6 +84,47 @@ def update_menu_item(
 ):
     """Update price, cost, availability, etc. and log changes to AuditLog."""
     return admin_service.update_menu_item(db, id, payload, current_user)
+
+
+@router.post("/upload-image", response_model=ImageUploadResponse)
+async def upload_image(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin")),
+):
+    """Upload a menu item image (JPEG/PNG/WebP, max 5MB). Returns public URL with UUID filename."""
+    result = await admin_service.upload_image(file, current_user)
+    db.commit()  # Commit the audit log
+    return result
+
+
+@router.get("/menu", response_model=List[AdminMenuItemOut])
+def list_admin_menu(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin")),
+):
+    """List all menu items including inactive/unavailable, with category names."""
+    return admin_service.list_admin_menu_items(db)
+
+
+@router.delete("/categories/{id}")
+def delete_category(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin")),
+):
+    """Delete a category. Returns 409 if category contains menu items."""
+    return admin_service.delete_category(db, id, current_user)
+
+
+@router.delete("/menu/items/{id}")
+def delete_menu_item(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin")),
+):
+    """Delete a menu item. Returns 409 if item has order history."""
+    return admin_service.delete_menu_item(db, id, current_user)
 
 
 # ==========================================

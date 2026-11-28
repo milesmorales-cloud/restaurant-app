@@ -12,6 +12,10 @@ import {
   AdminMenuItem,
   AdminMenuItemCreate,
   AdminMenuItemUpdate,
+  ImageUploadResponse,
+  CounterMenuItemsOut,
+  CounterMenuItemOut,
+  ToggleAvailabilityRequest,
 } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -429,4 +433,127 @@ export async function updateAdminMenuItem(id: number, data: AdminMenuItemUpdate)
     throw new Error(err.detail || "Failed to update menu item");
   }
   return res.json();
+}
+
+// ==========================================
+// Admin Menu Controller API (Milestone 7 Part 2)
+// ==========================================
+
+export async function uploadMenuImage(file: File): Promise<ImageUploadResponse> {
+  const auth = getStaffAuth();
+  if (!auth?.token) throw new Error("Staff unauthenticated");
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${API_BASE}/api/admin/upload-image`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${auth.token}` },
+    body: formData,
+  });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to upload image" }));
+    throw new Error(err.detail || "Failed to upload image");
+  }
+  return res.json();
+}
+
+export async function fetchAdminMenu(): Promise<AdminMenuItem[]> {
+  const res = await fetch(`${API_BASE}/api/admin/menu`, { headers: getAuthHeader() });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to fetch admin menu" }));
+    throw new Error(err.detail || "Failed to fetch admin menu");
+  }
+  return res.json();
+}
+
+export async function deleteAdminCategory(id: number): Promise<{ message: string }> {
+  const res = await fetch(`${API_BASE}/api/admin/categories/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeader(),
+  });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to delete category" }));
+    throw new Error(err.detail || "Failed to delete category");
+  }
+  return res.json();
+}
+
+export async function deleteAdminMenuItem(id: number): Promise<{ message: string }> {
+  const res = await fetch(`${API_BASE}/api/admin/menu/items/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeader(),
+  });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to delete menu item" }));
+    // For 409, the backend returns structured error with detail
+    throw new Error(err.detail || "Failed to delete menu item");
+  }
+  return res.json();
+}
+
+// ==========================================
+// Counter Menu Stock API
+// ==========================================
+
+export async function fetchCounterMenu(): Promise<CounterMenuItemOut[]> {
+  const res = await fetch(`${API_BASE}/api/counter/menu`, { headers: getAuthHeader() });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to fetch counter menu" }));
+    throw new Error(err.detail || "Failed to fetch counter menu");
+  }
+  const data = await res.json();
+  return data.items || [];
+}
+
+export async function toggleCounterItemAvailability(
+  itemId: number,
+  isAvailable: boolean
+): Promise<CounterMenuItemOut> {
+  const res = await fetch(`${API_BASE}/api/counter/menu/items/${itemId}/availability`, {
+    method: "PATCH",
+    headers: getAuthHeader(),
+    body: JSON.stringify({ is_available: isAvailable } as ToggleAvailabilityRequest),
+  });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to toggle availability" }));
+    throw new Error(err.detail || "Failed to toggle availability");
+  }
+  return res.json();
+}
+
+// ==========================================
+// Utility
+// ==========================================
+
+export function resolveImageUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  if (url.startsWith("/images/")) return url;
+  if (url.startsWith("/uploads/")) return `${API_BASE}${url}`;
+  return url;
 }

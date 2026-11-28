@@ -9,10 +9,12 @@ from app.db import get_db
 from app.models.restaurant import User
 from app.schemas.counter import (
     CounterOrderList, CounterOrderOut, ConfirmOrderRequest,
-    StatusUpdateRequest, VoidOrderRequest, ReservationOut
+    StatusUpdateRequest, VoidOrderRequest, ReservationOut,
+    CounterMenuItemsOut, CounterMenuItemOut, ToggleAvailabilityRequest
 )
 from app.services.counter_service import (
-    list_orders, confirm_order, update_order_status, void_order, list_reservations_for_date
+    list_orders, confirm_order, update_order_status, void_order, list_reservations_for_date,
+    list_counter_menu_items, toggle_counter_item_availability
 )
 
 router = APIRouter(prefix="/api/counter", tags=["counter"])
@@ -70,3 +72,24 @@ def get_reservations(
 ):
     """List reservations for a given date for kitchen/seating coordination."""
     return list_reservations_for_date(db, date)
+
+
+@router.get("/menu", response_model=CounterMenuItemsOut)
+def get_counter_menu(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    """List all menu items with availability for stock control."""
+    items = list_counter_menu_items(db)
+    return CounterMenuItemsOut(items=items)
+
+
+@router.patch("/menu/items/{item_id}/availability", response_model=CounterMenuItemOut)
+def toggle_item_availability(
+    item_id: int,
+    request: ToggleAvailabilityRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    """Toggle menu item availability (is_available) with audit log."""
+    return toggle_counter_item_availability(db, item_id, request.is_available, current_user)

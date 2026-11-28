@@ -14,6 +14,7 @@ export interface MenuItem {
   currency: string;
   dietary_tags: string[];
   is_available: boolean;
+  image_url?: string | null;
 }
 
 export interface Menu {
@@ -269,5 +270,28 @@ export interface AdminAuditLog {
   entity_id: number;
   details?: string | null;
   created_at: string;
+}
+
+export interface ImageUploadResponse {
+  url: string;
+  filename: string;
+}
+
+export interface CounterMenuItemOut {
+  id: number;
+  category_id: number;
+  category_name: string;
+  name: string;
+  price_cents: number;
+  currency: string;
+  is_available: boolean;
+}
+
+export interface CounterMenuItemsOut {
+  items: CounterMenuItemOut[];
+}
+
+export interface ToggleAvailabilityRequest {
+  is_available: boolean;
 }
 

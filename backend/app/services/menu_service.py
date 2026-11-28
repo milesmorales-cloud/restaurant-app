@@ -10,7 +10,8 @@ def list_active_categories_with_items(
     dietary_tag: Optional[str] = None,
     category_slug: Optional[str] = None,
 ) -> List[CategoryOut]:
-    """List active categories with their menu items, optionally filtered by dietary tag and/or category slug."""
+    """List active categories with their menu items (including unavailable items in active categories),
+    optionally filtered by dietary tag and/or category slug."""
     query = db.query(Category).filter(Category.is_active == True)
 
     if category_slug:
@@ -22,7 +23,8 @@ def list_active_categories_with_items(
     for cat in categories:
         cat_query = db.query(MenuItem).filter(
             MenuItem.category_id == cat.id,
-            MenuItem.is_available == True,
+            # Include all items (available and unavailable) in active categories
+            # is_available filter removed to show unavailable items
         )
         if dietary_tag:
             # Use JSON search for the dietary_tags array (works with both PG ARRAY and JSON text)

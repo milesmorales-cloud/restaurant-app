@@ -28,6 +28,11 @@ class AdminCategoryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ImageUploadResponse(BaseModel):
+    image_url: str
+    filename: str
+
+
 class AdminMenuItemCreate(BaseModel):
     category_id: int
     name: str = Field(..., min_length=1, max_length=120)

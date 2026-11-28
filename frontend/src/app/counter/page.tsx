@@ -10,12 +10,15 @@ import {
   updateCounterOrderStatus,
   voidCounterOrder,
   fetchCounterReservations,
+  fetchCounterMenu,
+  toggleCounterItemAvailability,
   formatPrice,
   formatEatTime,
 } from "@/lib/api";
-import { CounterOrder, CounterReservation } from "@/types/api";
+import { CounterOrder, CounterReservation, CounterMenuItemOut } from "@/types/api";
+import { Switch } from "glisse";
 
-type Tab = "orders" | "reservations";
+type Tab = "orders" | "reservations" | "stock";
 type KitchenFilter = "all" | "confirmed" | "preparing" | "ready";
 
 const ETA_PRESETS = [15, 25, 35, 45];
@@ -42,6 +45,7 @@ export default function CounterDashboardPage() {
 
   const [orders, setOrders] = useState<CounterOrder[]>([]);
   const [reservations, setReservations] = useState<CounterReservation[]>([]);
+  const [menuItems, setMenuItems] = useState<CounterMenuItemOut[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     // Current date in EAT (UTC+3)
     const now = new Date();
@@ -52,6 +56,7 @@ export default function CounterDashboardPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoadingMenu, setIsLoadingMenu] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -109,6 +114,34 @@ export default function CounterDashboardPage() {
     };
   }, [selectedDate, router]);
 
+  // Load menu stock when stock tab is active
+  useEffect(() => {
+    if (activeTab !== "stock") return;
+
+    let isMounted = true;
+    const currentAuth = getStaffAuth();
+    if (!currentAuth?.token) return;
+
+    fetchCounterMenu()
+      .then((itemsData) => {
+        if (isMounted) {
+          setMenuItems(itemsData);
+          setIsLoadingMenu(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (isMounted) {
+          const msg = err instanceof Error ? err.message : "Failed to load menu stock";
+          setError(msg);
+          setIsLoadingMenu(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activeTab, router]);
+
   // Auto-poll every 10 seconds
   useEffect(() => {
     const interval = setInterval(() => {
@@ -140,13 +173,35 @@ export default function CounterDashboardPage() {
       ]);
       setOrders(ordersData);
       setReservations(reservationsData);
+      // Also refresh menu if stock tab is active
+      if (activeTab === "stock") {
+        const itemsData = await fetchCounterMenu();
+        setMenuItems(itemsData);
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to refresh data";
       setError(msg);
     } finally {
       setIsRefreshing(false);
     }
-  }, [selectedDate]);
+  }, [selectedDate, activeTab]);
+
+  // Toggle availability action
+  const handleToggleAvailability = async (itemId: number, newAvailability: boolean) => {
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      await toggleCounterItemAvailability(itemId, newAvailability);
+      const status = newAvailability ? "available" : "unavailable";
+      setSuccessMessage(`Menu item marked ${status}.`);
+      // Refresh menu items to reflect the change
+      const itemsData = await fetchCounterMenu();
+      setMenuItems(itemsData);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to toggle availability";
+      setError(message);
+    }
+  };
 
   const handleLogout = () => {
     clearStaffAuth();
@@ -354,6 +409,14 @@ export default function CounterDashboardPage() {
               }`}
             >
               {pendingOrders.length + kitchenOrders.length}
+            </span>
+          </button>
+          <button
+            onClick={() => setActiveTab("stock")}
+            className={`py-3 border-b-2 transition-colors flex items-center gap-2 ${              activeTab === "stock"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
+          >
+            <span>Menu Stock</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-200 text-ink">              {menuItems.length}
             </span>
           </button>
 
@@ -774,7 +837,7 @@ export default function CounterDashboardPage() {
               )}
             </div>
           </div>
-        ) : (
+        ) : activeTab === "reservations" ? (
           /* Today's Reservations Panel */
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-border">
@@ -896,6 +959,92 @@ export default function CounterDashboardPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Menu Stock Panel */
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-border">
+              <div>
+                <h2 className="font-display font-semibold text-xl text-ink">
+                  Menu Stock & Availability
+                </h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Toggle dish availability in real time. Changes are logged in the audit trail.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleManualRefresh}
+                  disabled={isRefreshing || isLoadingMenu}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50"
+                >
+                  <svg
+                    className={`w-3.5 h-3.5 ${isRefreshing || isLoadingMenu ? "animate-spin text-accent" : "text-ink-muted"}`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                    />
+                  </svg>
+                  <span>{isRefreshing || isLoadingMenu ? "Refreshing..." : "Refresh Stock"}</span>
+                </button>
+              </div>
+            </div>
+
+            {isLoadingMenu ? (
+              <div className="py-24 text-center">
+                <div className="inline-block w-8 h-8 border-3 border-accent border-t-transparent rounded-full animate-spin mb-3" />
+                <p className="text-ink-muted text-sm font-medium">Loading menu stock...</p>
+              </div>
+            ) : menuItems.length === 0 ? (
+              <div className="p-16 bg-surface-elevated border border-dashed border-border rounded-xl text-center text-ink-muted text-sm">
+                <p className="font-medium text-ink mb-1">No menu items found</p>
+                <p className="text-xs">No dishes are configured in the menu. Add items from the Admin Controller.</p>
+              </div>
+            ) : (
+              <div className="bg-surface-elevated border border-border rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-surface text-xs font-semibold uppercase text-ink-muted">
+                      <tr>
+                        <th className="px-5 py-3">Dish</th>
+                        <th className="px-5 py-3">Category</th>
+                        <th className="px-5 py-3 text-right">Price</th>
+                        <th className="px-5 py-3 text-center">Availability</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {menuItems.map((item) => (
+                        <tr key={item.id} className="hover:bg-stone-50/70 transition-colors">
+                          <td className="px-5 py-3.5">
+                            <p className="font-semibold text-ink">{item.name}</p>
+                          </td>
+                          <td className="px-5 py-3.5 text-xs text-ink-muted">
+                            {item.category_name}
+                          </td>
+                          <td className="px-5 py-3.5 text-right font-bold tabular-nums text-ink">
+                            {formatPrice(item.price_cents, item.currency)}
+                          </td>
+                          <td className="px-5 py-3.5 text-center">
+                            <Switch
+                              checked={item.is_available}
+                              onCheckedChange={(checked) => handleToggleAvailability(item.id, checked)}
+                              aria-label={`${item.name} availability`}
+                              className="h-5 w-9"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>

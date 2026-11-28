@@ -1,6 +1,6 @@
 "use client";
 
-import { formatPrice } from "@/lib/api";
+import { formatPrice, resolveImageUrl } from "@/lib/api";
 import type { MenuItem } from "@/types/api";
 import { useCart } from "@/context/CartContext";
 
@@ -33,15 +33,19 @@ const CATEGORY_IMAGES: Record<string, string> = {
 };
 
 export function DishCard({ item, categorySlug }: DishCardProps) {
-  const imageUrl = CATEGORY_IMAGES[categorySlug] || CATEGORY_IMAGES.starters;
+  const fallbackImageUrl = CATEGORY_IMAGES[categorySlug] || CATEGORY_IMAGES.starters;
+  // Use item.image_url if available (resolved via API), otherwise fallback to category image
+  const imageUrl = resolveImageUrl(item.image_url) ?? fallbackImageUrl;
+
   const { items, addItem, updateQuantity, removeItem } = useCart();
 
   const cartItem = items.find((i) => i.menu_item_id === item.id);
   const quantity = cartItem?.quantity || 0;
   const isInCart = quantity > 0;
+  const isUnavailable = !item.is_available;
 
   const handleAdd = () => {
-    if (!item.is_available) return;
+    if (isUnavailable) return;
     addItem({
       menu_item_id: item.id,
       name: item.name,
@@ -64,27 +68,19 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
   };
 
   return (
-    <article className="group bg-surface-elevated border border-border rounded-xl overflow-hidden transition-shadow hover:shadow-md">
+    <article className={`group bg-surface-elevated border border-border rounded-xl overflow-hidden transition-shadow hover:shadow-md ${isUnavailable ? "opacity-60" : ""}`}>
       <div className="aspect-[4/3] relative overflow-hidden">
         <img
           src={imageUrl}
           alt=""
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${isUnavailable ? "opacity-50 grayscale" : ""}`}
           loading="lazy"
         />
-        {!item.is_available && (
-          <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-            <span className="px-3 py-1 bg-unavailable text-white text-xs font-medium rounded-full">
-              Unavailable
-            </span>
-          </div>
-        )}
-        {isInCart && (
+        {isInCart && !isUnavailable && (
           <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-4 py-1.5 shadow-md flex items-center gap-3">
             <button
               onClick={handleDecrement}
-              disabled={!item.is_available}
-              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 disabled:opacity-50 transition-colors text-ink"
+              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink"
               aria-label="Decrease quantity"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
@@ -94,8 +90,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
             <span className="font-display tabular-nums font-medium text-ink w-8 text-center">{quantity}</span>
             <button
               onClick={handleIncrement}
-              disabled={!item.is_available}
-              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 disabled:opacity-50 transition-colors text-ink"
+              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink"
               aria-label="Increase quantity"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
@@ -107,10 +102,10 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
       </div>
       <div className="p-5">
         <div className="flex items-start justify-between gap-4 mb-3">
-          <h3 className="font-display text-lg font-medium text-ink flex-1 pr-4">
+          <h3 className={`font-display text-lg font-medium flex-1 pr-4 ${isUnavailable ? "text-ink-muted" : "text-ink"}`}>
             {item.name}
           </h3>
-          <span className="font-display tabular-nums text-lg font-medium text-accent whitespace-nowrap">
+          <span className={`font-display tabular-nums text-lg font-medium whitespace-nowrap ${isUnavailable ? "text-ink-muted" : "text-accent"}`}>
             {formatPrice(item.price_cents, item.currency)}
           </span>
         </div>
@@ -119,7 +114,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
             {item.dietary_tags.map((tag) => (
               <span
                 key={tag}
-                className={`px-2 py-0.5 text-xs font-medium rounded-full ${DIETARY_COLORS[tag] || "bg-stone-100 text-stone-800"}`}
+                className={`px-2 py-0.5 text-xs font-medium rounded-full ${DIETARY_COLORS[tag] || "bg-stone-100 text-stone-800"} ${isUnavailable ? "opacity-50" : ""}`}
               >
                 {DIETARY_LABELS[tag] || tag}
               </span>
@@ -131,7 +126,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
             <div className="flex items-center gap-3">
               <button
                 onClick={handleDecrement}
-                disabled={!item.is_available}
+                disabled={isUnavailable}
                 className="flex-1 h-10 rounded-lg border border-border flex items-center justify-center hover:bg-stone-100 disabled:opacity-50 transition-colors text-ink font-medium"
               >
                 <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
@@ -141,7 +136,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
               </button>
               <button
                 onClick={handleIncrement}
-                disabled={!item.is_available}
+                disabled={isUnavailable}
                 className="flex-1 h-10 rounded-lg border border-accent bg-accent text-white flex items-center justify-center hover:bg-accent-hover disabled:opacity-50 transition-colors font-medium"
               >
                 Add Another
@@ -153,10 +148,12 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
           ) : (
             <button
               onClick={handleAdd}
-              disabled={!item.is_available}
-              className="w-full h-10 rounded-lg bg-accent text-white font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              disabled={isUnavailable}
+              className={`w-full h-10 rounded-lg font-medium transition-colors ${isUnavailable
+                ? "bg-stone-200 text-stone-500 cursor-not-allowed"
+                : "bg-accent text-white hover:bg-accent-hover"}`}
             >
-              Add to Order
+              {isUnavailable ? "Unavailable" : "Add to Order"}
             </button>
           )}
         </div>

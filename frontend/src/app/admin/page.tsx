@@ -17,6 +17,9 @@ import {
   fetchAdminMenuItems,
   createAdminMenuItem,
   updateAdminMenuItem,
+  uploadMenuImage,
+  deleteAdminCategory,
+  deleteAdminMenuItem,
   formatPrice,
   formatEatTime,
 } from "@/lib/api";
@@ -27,6 +30,7 @@ import {
   AdminAuditLog,
   AdminCategory,
   AdminMenuItem,
+  ImageUploadResponse,
 } from "@/types/api";
 
 type Tab = "pnl" | "receipts" | "menu";
@@ -113,6 +117,17 @@ export default function AdminDashboardPage() {
   const [itemImageUrl, setItemImageUrl] = useState("");
   const [itemIsAvailable, setItemIsAvailable] = useState(true);
   const [isSubmittingItem, setIsSubmittingItem] = useState(false);
+
+  // Image upload state
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+
+  // Delete confirmations
+  const [deleteCategoryId, setDeleteCategoryId] = useState<number | null>(null);
+  const [deleteItemId, setDeleteItemId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Form IDs for accessibility
   const dateInputId = useId();
@@ -402,6 +417,96 @@ export default function AdminDashboardPage() {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to toggle availability");
       await loadData();
+    }
+  };
+
+  // Image upload handlers
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setUploadError("Please select a valid image file (JPEG, PNG, WebP).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError("Image must be smaller than 5MB.");
+      return;
+    }
+
+    setImageFile(file);
+    setUploadError(null);
+    const previewUrl = URL.createObjectURL(file);
+    setImagePreview(previewUrl);
+  };
+
+  const handleUploadImage = async () => {
+    if (!imageFile) {
+      setUploadError("No image selected.");
+      return;
+    }
+
+    setUploadingImage(true);
+    setUploadError(null);
+    try {
+      const response: ImageUploadResponse = await uploadMenuImage(imageFile);
+      setItemImageUrl(response.url);
+      setSuccessMessage("Image uploaded successfully!");
+      // Keep preview for visual confirmation
+    } catch (err: unknown) {
+      setUploadError(err instanceof Error ? err.message : "Failed to upload image");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setItemImageUrl("");
+    setImagePreview(null);
+    setImageFile(null);
+    // Clear the file input
+    const fileInput = document.getElementById("menuImageUpload") as HTMLInputElement;
+    if (fileInput) fileInput.value = "";
+  };
+
+  // Delete handlers with 409 conflict handling
+  const handleDeleteCategory = async (categoryId: number) => {
+    if (!confirm("Are you sure you want to delete this category? This action cannot be undone.")) return;
+    setDeleteCategoryId(categoryId);
+    setDeleteError(null);
+    try {
+      await deleteAdminCategory(categoryId);
+      setSuccessMessage("Category deleted successfully.");
+      await loadData();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to delete category";
+      if (message.includes("409") || message.includes("contains menu items")) {
+        setDeleteError("Cannot delete category: it contains menu items. Please delete or move all items first.");
+      } else {
+        setError(message);
+      }
+    } finally {
+      setDeleteCategoryId(null);
+    }
+  };
+
+  const handleDeleteMenuItem = async (itemId: number) => {
+    if (!confirm("Are you sure you want to delete this menu item? This action cannot be undone.")) return;
+    setDeleteItemId(itemId);
+    setDeleteError(null);
+    try {
+      await deleteAdminMenuItem(itemId);
+      setSuccessMessage("Menu item deleted successfully.");
+      await loadData();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to delete menu item";
+      if (message.includes("409") || message.includes("order history") || message.includes("referenced")) {
+        setDeleteError("Cannot delete item: it has order history. Mark as unavailable instead.");
+      } else {
+        setError(message);
+      }
+    } finally {
+      setDeleteItemId(null);
     }
   };
 
@@ -1122,9 +1227,20 @@ export default function AdminDashboardPage() {
                     >
                       {cat.is_active ? "Active" : "Hidden"}
                     </button>
+                    <button
+                      onClick={() => handleDeleteCategory(cat.id)}
+                      disabled={deleteCategoryId === cat.id}
+                      title="Delete category"
+                      className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
                   </div>
                 ))}
               </div>
+              {deleteError && (
+                <p className="mt-2 text-xs text-rose-600 bg-rose-50 p-2 rounded-md">{deleteError}</p>
+              )}
             </div>
 
             {/* Menu Items Table */}
@@ -1159,6 +1275,15 @@ export default function AdminDashboardPage() {
                         <th className="px-5 py-3 text-center">Actions</th>
                       </tr>
                     </thead>
+                    {deleteError && (
+                      <thead className="bg-rose-50">
+                        <tr>
+                          <th colSpan={7} className="px-5 py-3 text-center text-xs text-rose-600 bg-rose-50">
+                            {deleteError}
+                          </th>
+                        </tr>
+                      </thead>
+                    )}
                     <tbody className="divide-y divide-border">
                       {filteredMenuItems.map((item) => {
                         const marginPercent = item.price_cents
@@ -1221,12 +1346,22 @@ export default function AdminDashboardPage() {
                               </button>
                             </td>
                             <td className="px-5 py-3.5 text-center">
-                              <button
-                                onClick={() => openEditItemModal(item)}
-                                className="px-3 py-1 text-xs font-semibold rounded-lg border border-border bg-white hover:bg-stone-100 text-ink transition-colors shadow-2xs"
-                              >
-                                Edit Price/Cost
-                              </button>
+                              <div className="flex items-center justify-center gap-2">
+                                <button
+                                  onClick={() => openEditItemModal(item)}
+                                  className="px-3 py-1 text-xs font-semibold rounded-lg border border-border bg-white hover:bg-stone-100 text-ink transition-colors shadow-2xs"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteMenuItem(item.id)}
+                                  disabled={deleteItemId === item.id}
+                                  title="Delete menu item"
+                                  className="px-2 py-1 text-xs font-semibold rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                                >
+                                  Delete
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -1413,15 +1548,89 @@ export default function AdminDashboardPage() {
 
               <div>
                 <label className="block text-xs font-semibold uppercase text-ink-muted mb-1">
-                  Image URL (optional)
+                  Image (optional) — Upload or paste URL
                 </label>
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={itemImageUrl}
-                  onChange={(e) => setItemImageUrl(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
-                />
+                <div className="space-y-3">
+                  {/* File upload with preview */}
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="file"
+                      id="menuImageUpload"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleImageSelect}
+                      disabled={uploadingImage}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById("menuImageUpload")?.click()}
+                      disabled={uploadingImage}
+                      className="px-3 py-2 text-sm font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50 shadow-xs"
+                    >
+                      {uploadingImage ? "Uploading..." : "Choose File"}
+                    </button>
+                    {uploadError && (
+                      <span className="text-xs text-rose-600">{uploadError}</span>
+                    )}
+                  </div>
+
+                  {/* Thumbnail preview */}
+                  {imagePreview && (
+                    <div className="flex items-center gap-3 p-2 bg-stone-50 rounded-lg border border-stone-200">
+                      <img
+                        src={imagePreview}
+                        alt="Preview"
+                        className="w-16 h-16 object-cover rounded-md border border-stone-200"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-ink truncate">
+                          {imageFile?.name || "Preview"}
+                        </p>
+                        <p className="text-[11px] text-stone-500">
+                          {imageFile ? `${(imageFile.size / 1024).toFixed(1)} KB` : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleUploadImage}
+                        disabled={uploadingImage}
+                        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-accent text-white hover:bg-accent/90 disabled:opacity-50 transition-colors"
+                      >
+                        Upload
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveImage}
+                        className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border text-ink-muted hover:bg-stone-100 transition-colors"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+
+                  {/* URL fallback */}
+                  <div className="relative">
+                    <input
+                      type="url"
+                      placeholder="Or paste image URL (https://...)"
+                      value={itemImageUrl}
+                      onChange={(e) => {
+                        setItemImageUrl(e.target.value);
+                        // Clear upload preview if URL is used
+                        if (e.target.value) {
+                          setImagePreview(null);
+                          setImageFile(null);
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                    />
+                    {itemImageUrl && imagePreview && (
+                      <p className="text-[10px] text-stone-500 mt-1">
+                        Using uploaded image. Clear URL field to use uploaded file.
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="flex items-center gap-3 pt-1">

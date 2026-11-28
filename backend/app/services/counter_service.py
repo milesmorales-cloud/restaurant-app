@@ -6,12 +6,13 @@ from sqlalchemy import select, func
 from fastapi import HTTPException, status
 
 from app.models.restaurant import (
-    MenuItem, Reservation, RestaurantTable, User, Receipt, AuditLog
+    MenuItem, Reservation, RestaurantTable, User, Receipt, AuditLog, Category
 )
 from app.models.order import Order, OrderItem
 from app.schemas.counter import (
     CounterOrderOut, OrderItemOut, ConfirmOrderRequest, StatusUpdateRequest,
-    VoidOrderRequest, ReservationOut
+    VoidOrderRequest, ReservationOut,
+    CounterMenuItemOut
 )
 
 
@@ -276,3 +277,86 @@ def list_reservations_for_date(db: Session, target_date: Optional[date] = None) 
         ))
 
     return results
+
+
+# ==========================================
+# Counter Menu Stock Control
+# ==========================================
+
+def list_counter_menu_items(db: Session) -> list[CounterMenuItemOut]:
+    """List all menu items with category info for counter stock control."""
+    from app.models.restaurant import Category
+    items = db.execute(
+        select(MenuItem, Category.name)
+        .join(Category, MenuItem.category_id == Category.id)
+        .order_by(Category.display_order, MenuItem.id)
+    ).all()
+    return [
+        CounterMenuItemOut(
+            id=item.id,
+            category_id=item.category_id,
+            category_name=cat_name,
+            name=item.name,
+            description=item.description,
+            price_cents=item.price_cents,
+            cost_cents=item.cost_cents,
+            currency=item.currency,
+            dietary_tags=item.dietary_tags or [],
+            image_url=item.image_url,
+            is_available=item.is_available,
+        )
+        for item, cat_name in items
+    ]
+
+
+def toggle_counter_item_availability(db: Session, item_id: int, is_available: bool, current_user: User) -> CounterMenuItemOut:
+    """Toggle menu item availability with audit log."""
+    item = db.execute(select(MenuItem).where(MenuItem.id == item_id)).scalar_one_or_none()
+    if not item:
+        raise HTTPException(status_code=404, detail="Menu item not found")
+
+    old_availability = item.is_available
+    if old_availability == is_available:
+        # No change, just return current state
+        category = db.execute(select(Category).where(Category.id == item.category_id)).scalar_one_or_none()
+        return CounterMenuItemOut(
+            id=item.id,
+            category_id=item.category_id,
+            category_name=category.name if category else "Unknown",
+            name=item.name,
+            description=item.description,
+            price_cents=item.price_cents,
+            cost_cents=item.cost_cents,
+            currency=item.currency,
+            dietary_tags=item.dietary_tags or [],
+            image_url=item.image_url,
+            is_available=item.is_available,
+        )
+
+    item.is_available = is_available
+
+    audit = AuditLog(
+        actor_id=current_user.id,
+        action="menu_item.availability_toggled",
+        entity_type="menu_item",
+        entity_id=item.id,
+        details=f"Availability changed from {old_availability} to {is_available} for '{item.name}'",
+    )
+    db.add(audit)
+    db.commit()
+    db.refresh(item)
+
+    category = db.execute(select(Category).where(Category.id == item.category_id)).scalar_one_or_none()
+    return CounterMenuItemOut(
+        id=item.id,
+        category_id=item.category_id,
+        category_name=category.name if category else "Unknown",
+        name=item.name,
+        description=item.description,
+        price_cents=item.price_cents,
+        cost_cents=item.cost_cents,
+        currency=item.currency,
+        dietary_tags=item.dietary_tags or [],
+        image_url=item.image_url,
+        is_available=item.is_available,
+    )

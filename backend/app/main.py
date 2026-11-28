@@ -1,13 +1,22 @@
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from pathlib import Path
 
 from app.config import settings
 from app.db import get_db
 from app.routers import menu, reservations, orders, auth, counter, admin
 
+# Ensure uploads/menu directory exists
+UPLOAD_DIR = Path(__file__).parent.parent / "uploads" / "menu"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
 app = FastAPI(title="Restaurant Menu & Reservation API")
+
+# Mount static files for uploaded images
+app.mount("/uploads", StaticFiles(directory=str(Path(__file__).parent.parent / "uploads")), name="uploads")
 
 app.add_middleware(
     CORSMiddleware,

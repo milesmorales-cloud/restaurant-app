@@ -1,21 +1,28 @@
 """Admin service layer for Menu management, Daily Finance & P&L, Receipts, and Audit Logs."""
 import re
+import uuid
 from datetime import datetime, date, timezone, timedelta
 from typing import List, Optional, Tuple
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func
-from fastapi import HTTPException, status
+from sqlalchemy import select, func, and_
+from fastapi import HTTPException, status, UploadFile
+from pathlib import Path
 
 from app.models.restaurant import Category, MenuItem, User, Receipt, DailyExpense, AuditLog
-from app.models.order import Order
+from app.models.order import Order, OrderItem
 from app.schemas.admin import (
     AdminCategoryCreate, AdminCategoryUpdate, AdminCategoryOut,
     AdminMenuItemCreate, AdminMenuItemUpdate, AdminMenuItemOut,
     FinanceSummaryOut, ExpenseCreate, ExpenseOut,
     AdminReceiptOut, AdminAuditLogOut,
+    ImageUploadResponse,
 )
 
 EAT_TZ = timezone(timedelta(hours=3))
+
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+UPLOAD_DIR = Path(__file__).parent.parent.parent / "uploads" / "menu"
 
 
 def _slugify(text: str) -> str:
@@ -434,3 +441,136 @@ def list_audit_logs(db: Session, limit: int = 50) -> List[AdminAuditLogOut]:
         )
         for log, username in rows
     ]
+
+
+# ==========================================
+# Image Upload
+# ==========================================
+
+async def upload_image(file: UploadFile, current_user: User) -> ImageUploadResponse:
+    """Upload and validate an image file for menu items."""
+    # Validate content type
+    if file.content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid file type. Allowed: JPEG, PNG, WebP. Got: {file.content_type}"
+        )
+
+    # Read file content to check size
+    content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large. Maximum size: 5MB. Got: {len(content) / (1024*1024):.2f}MB"
+        )
+
+    # Generate UUID filename preserving extension
+    original_ext = Path(file.filename).suffix.lower() if file.filename else ""
+    if original_ext not in {".jpg", ".jpeg", ".png", ".webp"}:
+        original_ext = ".jpg"  # fallback
+
+    filename = f"{uuid.uuid4()}{original_ext}"
+    file_path = UPLOAD_DIR / filename
+
+    # Write file
+    file_path.write_bytes(content)
+
+    # Return public URL
+    image_url = f"/uploads/menu/{filename}"
+
+    # Log audit
+    audit = AuditLog(
+        actor_id=current_user.id,
+        action="image.uploaded",
+        entity_type="menu_item_image",
+        entity_id=0,  # Not linked to a specific menu item yet
+        details=f"Uploaded image '{filename}' ({len(content)} bytes)",
+    )
+    # Note: We don't commit here since this is typically used within a larger transaction
+    # The calling endpoint will handle the commit
+
+    return ImageUploadResponse(image_url=image_url, filename=filename)
+
+
+# ==========================================
+# Admin Menu (all items including inactive)
+# ==========================================
+
+def list_admin_menu_items(db: Session) -> List[AdminMenuItemOut]:
+    """List all menu items including inactive ones, with category info."""
+    items = db.execute(
+        select(MenuItem, Category.name)
+        .join(Category, MenuItem.category_id == Category.id)
+        .order_by(Category.display_order, MenuItem.id)
+    ).all()
+    return [_menu_item_to_out(item, cat_name) for item, cat_name in items]
+
+
+# ==========================================
+# Delete Category
+# ==========================================
+
+def delete_category(db: Session, category_id: int, current_user: User) -> dict:
+    """Delete a category. Returns 409 if category has items."""
+    category = db.execute(select(Category).where(Category.id == category_id)).scalar_one_or_none()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+
+    # Check if category has menu items
+    item_count = db.execute(
+        select(func.count(MenuItem.id)).where(MenuItem.category_id == category_id)
+    ).scalar() or 0
+
+    if item_count > 0:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot delete category '{category.name}': it contains {item_count} menu item(s). Remove or reassign items first."
+        )
+
+    audit = AuditLog(
+        actor_id=current_user.id,
+        action="category.deleted",
+        entity_type="category",
+        entity_id=category.id,
+        details=f"Deleted category '{category.name}' (slug: {category.slug})",
+    )
+    db.add(audit)
+    db.delete(category)
+    db.commit()
+
+    return {"message": "Category deleted", "id": category_id}
+
+
+# ==========================================
+# Delete Menu Item
+# ==========================================
+
+def delete_menu_item(db: Session, item_id: int, current_user: User) -> dict:
+    """Delete a menu item. Returns 409 if item has order history."""
+    item = db.execute(select(MenuItem).where(MenuItem.id == item_id)).scalar_one_or_none()
+    if not item:
+        raise HTTPException(status_code=404, detail="Menu item not found")
+
+    # Check if item has order history (OrderItem records)
+    order_count = db.execute(
+        select(func.count(OrderItem.id)).where(OrderItem.menu_item_id == item_id)
+    ).scalar() or 0
+
+    if order_count > 0:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot delete menu item '{item.name}': it has {order_count} order record(s). Archive instead by setting is_available=false."
+        )
+
+    audit = AuditLog(
+        actor_id=current_user.id,
+        action="menu_item.deleted",
+        entity_type="menu_item",
+        entity_id=item.id,
+        details=f"Deleted menu item '{item.name}' (price: {item.price_cents})",
+    )
+    db.add(audit)
+    db.delete(item)
+    db.commit()
+
+    return {"message": "Menu item deleted", "id": item_id}

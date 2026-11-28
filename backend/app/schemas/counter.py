@@ -17,6 +17,33 @@ class OrderItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CounterMenuItemOut(BaseModel):
+    """Menu item output for counter stock control."""
+    id: int
+    category_id: int
+    category_name: str
+    name: str
+    description: Optional[str] = None
+    price_cents: int
+    cost_cents: int
+    currency: str
+    dietary_tags: List[str] = []
+    image_url: Optional[str] = None
+    is_available: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CounterMenuItemsOut(BaseModel):
+    """List of menu items with availability for counter."""
+    items: List[CounterMenuItemOut]
+
+
+class ToggleAvailabilityRequest(BaseModel):
+    """Request to toggle menu item availability."""
+    is_available: bool
+
+
 class CounterOrderOut(BaseModel):
     """Order output schema for counter dashboard."""
     id: int
