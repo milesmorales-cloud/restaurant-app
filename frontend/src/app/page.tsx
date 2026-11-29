@@ -52,7 +52,7 @@ export default async function Home() {
         </div>
 
         {/* Hero Content */}
-        <div className="relative z-10 max-w-5xl mx-auto px-6 py-24 sm:py-32 text-center flex flex-col items-center">
+        <div className="relative z-10 max-w-5xl mx-auto px-6 pt-28 pb-20 sm:pt-36 sm:pb-28 text-center flex flex-col items-center">
           {/* Tagline / Subtitle */}
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-stone-600/60 bg-stone-900/60 backdrop-blur-md mb-6">
             <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />

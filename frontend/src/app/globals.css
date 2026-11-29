@@ -28,6 +28,18 @@
   --font-display: var(--font-display);
 }
 
+/* Hide visible scrollbar across browsers while preserving normal mouse-wheel, trackpad, and touch scrolling */
+html,
+body {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
 body {
   background: var(--color-surface);
   color: var(--color-ink);

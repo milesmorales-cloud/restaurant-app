@@ -110,7 +110,7 @@ export function CartDrawer({ onClose }: CartDrawerProps) {
   );
 }
 
-export function CartButton() {
+export function CartButton({ className = "" }: { className?: string }) {
   const { getTotalItems } = useCart();
   const [isOpen, setIsOpen] = useState(false);
   const totalItems = getTotalItems();
@@ -119,7 +119,7 @@ export function CartButton() {
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="relative p-2 rounded-lg hover:bg-stone-100 transition-colors text-ink"
+        className={`relative p-2 rounded-lg transition-colors focus:outline-none ${className || "hover:bg-stone-100 text-ink"}`}
         aria-label={`Cart${totalItems > 0 ? `, ${totalItems} items` : ", empty"}`}
       >
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
