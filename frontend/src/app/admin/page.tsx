@@ -67,10 +67,10 @@ export default function AdminDashboardPage() {
   // Auth sync
   const tokenSnapshot = useSyncExternalStore(
     subscribeStorage,
-    () => (typeof window !== "undefined" ? localStorage.getItem("staff_token") : null),
+    () => (typeof window !== "undefined" ? localStorage.getItem("staff_auth_admin_token") : null),
     () => null
   );
-  const auth = typeof window !== "undefined" ? getStaffAuth() : null;
+  const auth = typeof window !== "undefined" ? getStaffAuth("admin") : null;
 
   const [activeTab, setActiveTab] = useState<Tab>("pnl");
   const [selectedDate, setSelectedDate] = useState<string>(getTodayEat);
@@ -150,7 +150,7 @@ export default function AdminDashboardPage() {
   // Initial and reactive data load via Promise
   useEffect(() => {
     let isMounted = true;
-    const currentAuth = getStaffAuth();
+    const currentAuth = getStaffAuth("admin");
     if (!currentAuth?.token || currentAuth.role !== "admin") return;
 
     Promise.all([
@@ -194,7 +194,7 @@ export default function AdminDashboardPage() {
   // Comprehensive data fetcher for actions & manual refresh
   const loadData = useCallback(
     async (isBackground = false) => {
-      const currentAuth = getStaffAuth();
+      const currentAuth = getStaffAuth("admin");
       if (!currentAuth?.token || currentAuth.role !== "admin") return;
 
       if (!isBackground) {
@@ -245,7 +245,7 @@ export default function AdminDashboardPage() {
   }, [loadData]);
 
   const handleLogout = () => {
-    clearStaffAuth();
+    clearStaffAuth("admin");
     router.replace("/staff/login");
   };
 

@@ -101,7 +101,7 @@ def confirm_order(db: Session, order_id: int, request: ConfirmOrderRequest, curr
         )
 
     # Update order
-    db_order.status = "confirmed"
+    db_order.status = "preparing"
     db_order.estimated_minutes = request.estimated_minutes
     db_order.confirmed_by_id = current_user.id
     db_order.confirmed_at = datetime.now(timezone.utc)
@@ -154,7 +154,6 @@ def update_order_status(db: Session, order_id: int, request: StatusUpdateRequest
 
     # Valid transitions
     valid_transitions = {
-        "confirmed": ["preparing"],
         "preparing": ["ready"],
         "ready": ["completed"],
     }

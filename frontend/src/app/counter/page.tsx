@@ -35,10 +35,10 @@ export default function CounterDashboardPage() {
   // Reactive staff auth sync
   const tokenSnapshot = useSyncExternalStore(
     subscribeStorage,
-    () => (typeof window !== "undefined" ? localStorage.getItem("staff_token") : null),
+    () => (typeof window !== "undefined" ? localStorage.getItem("staff_auth_counterman_token") : null),
     () => null
   );
-  const auth = typeof window !== "undefined" ? getStaffAuth() : null;
+  const auth = typeof window !== "undefined" ? getStaffAuth("counterman") : null;
 
   const [activeTab, setActiveTab] = useState<Tab>("orders");
   const [kitchenFilter, setKitchenFilter] = useState<KitchenFilter>("all");
@@ -74,7 +74,7 @@ export default function CounterDashboardPage() {
 
   // Auth verification effect
   useEffect(() => {
-    const currentAuth = getStaffAuth();
+    const currentAuth = getStaffAuth("counterman");
     if (!currentAuth?.token) {
       router.replace("/staff/login");
     }
@@ -83,7 +83,7 @@ export default function CounterDashboardPage() {
   // Initial and reactive data load via Promise
   useEffect(() => {
     let isMounted = true;
-    const currentAuth = getStaffAuth();
+    const currentAuth = getStaffAuth("counterman");
     if (!currentAuth?.token) return;
 
     Promise.all([
@@ -119,7 +119,7 @@ export default function CounterDashboardPage() {
     if (activeTab !== "stock") return;
 
     let isMounted = true;
-    const currentAuth = getStaffAuth();
+    const currentAuth = getStaffAuth("counterman");
     if (!currentAuth?.token) return;
 
     fetchCounterMenu()
@@ -145,7 +145,7 @@ export default function CounterDashboardPage() {
   // Auto-poll every 10 seconds
   useEffect(() => {
     const interval = setInterval(() => {
-      if (!getStaffAuth()?.token) return;
+      if (!getStaffAuth("counterman")?.token) return;
       Promise.all([
         fetchCounterOrders(),
         fetchCounterReservations(selectedDate),
@@ -204,7 +204,7 @@ export default function CounterDashboardPage() {
   };
 
   const handleLogout = () => {
-    clearStaffAuth();
+    clearStaffAuth("counterman");
     router.replace("/staff/login");
   };
 

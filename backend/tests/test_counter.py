@@ -94,7 +94,7 @@ def test_confirm_order_sets_eta_creates_receipt_and_audit(client, db_session, co
     )
     assert confirm_res.status_code == 200
     data = confirm_res.json()
-    assert data["status"] == "confirmed"
+    assert data["status"] == "preparing"
     assert data["estimated_minutes"] == 25
     assert data["receipt_number"] is not None
     assert data["receipt_number"].startswith("RCP-")
@@ -143,14 +143,9 @@ def test_advance_kitchen_statuses(client, db_session, counter_token):
         json={"estimated_minutes": 30},
     )
 
-    # 1. confirmed -> preparing
-    res = client.patch(
-        f"/api/counter/orders/{order_id}/status",
-        headers={"Authorization": f"Bearer {counter_token}"},
-        json={"status": "preparing"},
-    )
-    assert res.status_code == 200
-    assert res.json()["status"] == "preparing"
+    # Already preparing after confirm
+    get_res = client.get(f"/api/counter/orders?status=preparing", headers={"Authorization": f"Bearer {counter_token}"})
+    assert any(o["id"] == order_id for o in get_res.json()["orders"])
 
     # Invalid jump: preparing -> completed should fail
     bad_res = client.patch(

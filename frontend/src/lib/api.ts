@@ -134,27 +134,58 @@ export interface StaffAuthData {
   username: string;
 }
 
-export function getStaffAuth(): StaffAuthData | null {
+type StaffRole = "admin" | "counterman";
+
+function getStorageKeys(role: StaffRole) {
+  return {
+    token: `staff_auth_${role}_token`,
+    role: `staff_auth_${role}_role`,
+    username: `staff_auth_${role}_username`,
+  };
+}
+
+export function getStaffAuth(role?: StaffRole): StaffAuthData | null {
   if (typeof window === "undefined") return null;
-  const token = localStorage.getItem("staff_token");
-  const role = localStorage.getItem("staff_role");
-  const username = localStorage.getItem("staff_username");
-  if (!token || !role) return null;
-  return { token, role, username: username || "" };
+  
+  if (role) {
+    const keys = getStorageKeys(role);
+    const token = localStorage.getItem(keys.token);
+    const storedRole = localStorage.getItem(keys.role);
+    const username = localStorage.getItem(keys.username);
+    if (!token || !storedRole) return null;
+    return { token, role: storedRole, username: username || "" };
+  }
+  
+  // Fallback: check both roles (for backward compatibility)
+  const adminAuth = getStaffAuth("admin");
+  if (adminAuth) return adminAuth;
+  const counterAuth = getStaffAuth("counterman");
+  return counterAuth;
 }
 
 export function setStaffAuth(data: StaffAuthData): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem("staff_token", data.token);
-  localStorage.setItem("staff_role", data.role);
-  localStorage.setItem("staff_username", data.username);
+  const role = data.role as StaffRole;
+  const keys = getStorageKeys(role);
+  localStorage.setItem(keys.token, data.token);
+  localStorage.setItem(keys.role, data.role);
+  localStorage.setItem(keys.username, data.username);
 }
 
-export function clearStaffAuth(): void {
+export function clearStaffAuth(role?: StaffRole): void {
   if (typeof window === "undefined") return;
-  localStorage.removeItem("staff_token");
-  localStorage.removeItem("staff_role");
-  localStorage.removeItem("staff_username");
+  
+  if (role) {
+    const keys = getStorageKeys(role);
+    localStorage.removeItem(keys.token);
+    localStorage.removeItem(keys.role);
+    localStorage.removeItem(keys.username);
+    return;
+  }
+  
+  // Clear both if no role specified (for backward compatibility)
+  clearStaffAuth("admin");
+  clearStaffAuth("counterman");
 }
 
 export async function loginStaff(credentials: { username: string; password: string }): Promise<StaffAuthData> {
@@ -177,8 +208,8 @@ export async function loginStaff(credentials: { username: string; password: stri
   return authData;
 }
 
-function getAuthHeader(): Record<string, string> {
-  const auth = getStaffAuth();
+function getAuthHeader(role?: StaffRole): Record<string, string> {
+  const auth = getStaffAuth(role);
   if (!auth?.token) {
     throw new Error("Staff unauthenticated");
   }
@@ -194,7 +225,7 @@ export async function fetchCounterOrders(status?: string): Promise<CounterOrder[
     url.searchParams.set("status", status);
   }
   const res = await fetch(url.toString(), {
-    headers: getAuthHeader(),
+    headers: getAuthHeader("counterman"),
   });
   if (!res.ok) {
     if (res.status === 401) {
@@ -211,7 +242,7 @@ export async function fetchCounterOrders(status?: string): Promise<CounterOrder[
 export async function confirmCounterOrder(orderId: number, estimatedMinutes: number): Promise<CounterOrder> {
   const res = await fetch(`${API_BASE}/api/counter/orders/${orderId}/confirm`, {
     method: "POST",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("counterman"),
     body: JSON.stringify({ estimated_minutes: estimatedMinutes }),
   });
   if (!res.ok) {
@@ -227,7 +258,7 @@ export async function updateCounterOrderStatus(
 ): Promise<CounterOrder> {
   const res = await fetch(`${API_BASE}/api/counter/orders/${orderId}/status`, {
     method: "PATCH",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("counterman"),
     body: JSON.stringify({ status }),
   });
   if (!res.ok) {
@@ -240,7 +271,7 @@ export async function updateCounterOrderStatus(
 export async function voidCounterOrder(orderId: number, reason: string): Promise<CounterOrder> {
   const res = await fetch(`${API_BASE}/api/counter/orders/${orderId}/void`, {
     method: "POST",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("counterman"),
     body: JSON.stringify({ reason }),
   });
   if (!res.ok) {
@@ -256,7 +287,7 @@ export async function fetchCounterReservations(date?: string): Promise<CounterRe
     url.searchParams.set("date", date);
   }
   const res = await fetch(url.toString(), {
-    headers: getAuthHeader(),
+    headers: getAuthHeader("counterman"),
   });
   if (!res.ok) {
     if (res.status === 401) {
@@ -276,7 +307,7 @@ export async function fetchCounterReservations(date?: string): Promise<CounterRe
 export async function fetchAdminFinanceSummary(date?: string): Promise<FinanceSummary> {
   const url = new URL(`${API_BASE}/api/admin/finance/summary`);
   if (date) url.searchParams.set("date", date);
-  const res = await fetch(url.toString(), { headers: getAuthHeader() });
+  const res = await fetch(url.toString(), { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
       clearStaffAuth();
@@ -291,7 +322,7 @@ export async function fetchAdminFinanceSummary(date?: string): Promise<FinanceSu
 export async function fetchAdminExpenses(date?: string): Promise<DailyExpenseItem[]> {
   const url = new URL(`${API_BASE}/api/admin/expenses`);
   if (date) url.searchParams.set("date", date);
-  const res = await fetch(url.toString(), { headers: getAuthHeader() });
+  const res = await fetch(url.toString(), { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
       clearStaffAuth();
@@ -306,7 +337,7 @@ export async function fetchAdminExpenses(date?: string): Promise<DailyExpenseIte
 export async function createAdminExpense(data: DailyExpenseCreate): Promise<DailyExpenseItem> {
   const res = await fetch(`${API_BASE}/api/admin/expenses`, {
     method: "POST",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("admin"),
     body: JSON.stringify(data),
   });
   if (!res.ok) {
@@ -319,7 +350,7 @@ export async function createAdminExpense(data: DailyExpenseCreate): Promise<Dail
 export async function deleteAdminExpense(id: number): Promise<{ message: string; id: number }> {
   const res = await fetch(`${API_BASE}/api/admin/expenses/${id}`, {
     method: "DELETE",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("admin"),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "Failed to delete expense" }));
@@ -331,7 +362,7 @@ export async function deleteAdminExpense(id: number): Promise<{ message: string;
 export async function fetchAdminReceipts(date?: string): Promise<AdminReceipt[]> {
   const url = new URL(`${API_BASE}/api/admin/receipts`);
   if (date) url.searchParams.set("date", date);
-  const res = await fetch(url.toString(), { headers: getAuthHeader() });
+  const res = await fetch(url.toString(), { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
       clearStaffAuth();
@@ -346,7 +377,7 @@ export async function fetchAdminReceipts(date?: string): Promise<AdminReceipt[]>
 export async function fetchAdminAuditLogs(limit: number = 50): Promise<AdminAuditLog[]> {
   const url = new URL(`${API_BASE}/api/admin/audit-logs`);
   url.searchParams.set("limit", limit.toString());
-  const res = await fetch(url.toString(), { headers: getAuthHeader() });
+  const res = await fetch(url.toString(), { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
       clearStaffAuth();
@@ -359,7 +390,7 @@ export async function fetchAdminAuditLogs(limit: number = 50): Promise<AdminAudi
 }
 
 export async function fetchAdminCategories(): Promise<AdminCategory[]> {
-  const res = await fetch(`${API_BASE}/api/admin/categories`, { headers: getAuthHeader() });
+  const res = await fetch(`${API_BASE}/api/admin/categories`, { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
       clearStaffAuth();
@@ -374,7 +405,7 @@ export async function fetchAdminCategories(): Promise<AdminCategory[]> {
 export async function createAdminCategory(data: AdminCategoryCreate): Promise<AdminCategory> {
   const res = await fetch(`${API_BASE}/api/admin/categories`, {
     method: "POST",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("admin"),
     body: JSON.stringify(data),
   });
   if (!res.ok) {
@@ -387,7 +418,7 @@ export async function createAdminCategory(data: AdminCategoryCreate): Promise<Ad
 export async function updateAdminCategory(id: number, data: AdminCategoryUpdate): Promise<AdminCategory> {
   const res = await fetch(`${API_BASE}/api/admin/categories/${id}`, {
     method: "PATCH",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("admin"),
     body: JSON.stringify(data),
   });
   if (!res.ok) {
@@ -398,7 +429,7 @@ export async function updateAdminCategory(id: number, data: AdminCategoryUpdate)
 }
 
 export async function fetchAdminMenuItems(): Promise<AdminMenuItem[]> {
-  const res = await fetch(`${API_BASE}/api/admin/menu/items`, { headers: getAuthHeader() });
+  const res = await fetch(`${API_BASE}/api/admin/menu/items`, { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
       clearStaffAuth();
@@ -413,7 +444,7 @@ export async function fetchAdminMenuItems(): Promise<AdminMenuItem[]> {
 export async function createAdminMenuItem(data: AdminMenuItemCreate): Promise<AdminMenuItem> {
   const res = await fetch(`${API_BASE}/api/admin/menu/items`, {
     method: "POST",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("admin"),
     body: JSON.stringify(data),
   });
   if (!res.ok) {
@@ -426,7 +457,7 @@ export async function createAdminMenuItem(data: AdminMenuItemCreate): Promise<Ad
 export async function updateAdminMenuItem(id: number, data: AdminMenuItemUpdate): Promise<AdminMenuItem> {
   const res = await fetch(`${API_BASE}/api/admin/menu/items/${id}`, {
     method: "PATCH",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("admin"),
     body: JSON.stringify(data),
   });
   if (!res.ok) {
@@ -441,7 +472,7 @@ export async function updateAdminMenuItem(id: number, data: AdminMenuItemUpdate)
 // ==========================================
 
 export async function uploadMenuImage(file: File): Promise<ImageUploadResponse> {
-  const auth = getStaffAuth();
+  const auth = getStaffAuth("admin");
   if (!auth?.token) throw new Error("Staff unauthenticated");
 
   const formData = new FormData();
@@ -464,7 +495,7 @@ export async function uploadMenuImage(file: File): Promise<ImageUploadResponse> 
 }
 
 export async function fetchAdminMenu(): Promise<AdminMenuItem[]> {
-  const res = await fetch(`${API_BASE}/api/admin/menu`, { headers: getAuthHeader() });
+  const res = await fetch(`${API_BASE}/api/admin/menu`, { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
       clearStaffAuth();
@@ -479,7 +510,7 @@ export async function fetchAdminMenu(): Promise<AdminMenuItem[]> {
 export async function deleteAdminCategory(id: number): Promise<{ message: string }> {
   const res = await fetch(`${API_BASE}/api/admin/categories/${id}`, {
     method: "DELETE",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("admin"),
   });
   if (!res.ok) {
     if (res.status === 401) {
@@ -495,7 +526,7 @@ export async function deleteAdminCategory(id: number): Promise<{ message: string
 export async function deleteAdminMenuItem(id: number): Promise<{ message: string }> {
   const res = await fetch(`${API_BASE}/api/admin/menu/items/${id}`, {
     method: "DELETE",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("admin"),
   });
   if (!res.ok) {
     if (res.status === 401) {
@@ -514,7 +545,7 @@ export async function deleteAdminMenuItem(id: number): Promise<{ message: string
 // ==========================================
 
 export async function fetchCounterMenu(): Promise<CounterMenuItemOut[]> {
-  const res = await fetch(`${API_BASE}/api/counter/menu`, { headers: getAuthHeader() });
+  const res = await fetch(`${API_BASE}/api/counter/menu`, { headers: getAuthHeader("counterman") });
   if (!res.ok) {
     if (res.status === 401) {
       clearStaffAuth();
@@ -533,7 +564,7 @@ export async function toggleCounterItemAvailability(
 ): Promise<CounterMenuItemOut> {
   const res = await fetch(`${API_BASE}/api/counter/menu/items/${itemId}/availability`, {
     method: "PATCH",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("counterman"),
     body: JSON.stringify({ is_available: isAvailable } as ToggleAvailabilityRequest),
   });
   if (!res.ok) {
