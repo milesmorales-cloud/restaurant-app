@@ -87,6 +87,17 @@ export interface OrderOut {
   void_reason?: string | null;
   created_at: string;
   items: OrderItemOut[];
+  feedback?: OrderFeedbackOut | null;
+}
+
+export interface OrderFeedbackOut {
+  id: number;
+  order_id: number;
+  rating: number;
+  comment: string;
+  acknowledged_by_id?: number | null;
+  acknowledged_at?: string | null;
+  created_at: string;
 }
 
 // Cart Types

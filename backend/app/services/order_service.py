@@ -5,7 +5,8 @@ from fastapi import HTTPException
 
 from app.models.restaurant import MenuItem, Reservation
 from app.models.order import Order, OrderItem
-from app.schemas.order import OrderCreate, OrderOut, OrderItemOut
+from app.models.feedback import OrderFeedback
+from app.schemas.order import OrderCreate, OrderOut, OrderItemOut, OrderFeedbackOut, OrderFeedbackCreate
 
 
 def create_order(db: Session, order_data: OrderCreate) -> OrderOut:
@@ -116,6 +117,19 @@ def create_order(db: Session, order_data: OrderCreate) -> OrderOut:
         for item in db_order.items
     ]
 
+    feedback = db.execute(select(OrderFeedback).where(OrderFeedback.order_id == db_order.id)).scalar_one_or_none()
+    feedback_out = None
+    if feedback:
+        feedback_out = OrderFeedbackOut(
+            id=feedback.id,
+            order_id=feedback.order_id,
+            rating=feedback.rating,
+            comment=feedback.comment,
+            acknowledged_by_id=feedback.acknowledged_by_id,
+            acknowledged_at=feedback.acknowledged_at.isoformat() if feedback.acknowledged_at else None,
+            created_at=feedback.created_at.isoformat(),
+        )
+
     return OrderOut(
         id=db_order.id,
         order_type=db_order.order_type,
@@ -133,6 +147,7 @@ def create_order(db: Session, order_data: OrderCreate) -> OrderOut:
         void_reason=db_order.void_reason,
         created_at=db_order.created_at.isoformat(),
         items=items_out,
+        feedback=feedback_out,
     )
 
 
@@ -156,6 +171,19 @@ def get_order(db: Session, order_id: int) -> Optional[OrderOut]:
         for item in db_order.items
     ]
 
+    feedback = db.execute(select(OrderFeedback).where(OrderFeedback.order_id == db_order.id)).scalar_one_or_none()
+    feedback_out = None
+    if feedback:
+        feedback_out = OrderFeedbackOut(
+            id=feedback.id,
+            order_id=feedback.order_id,
+            rating=feedback.rating,
+            comment=feedback.comment,
+            acknowledged_by_id=feedback.acknowledged_by_id,
+            acknowledged_at=feedback.acknowledged_at.isoformat() if feedback.acknowledged_at else None,
+            created_at=feedback.created_at.isoformat(),
+        )
+
     return OrderOut(
         id=db_order.id,
         order_type=db_order.order_type,
@@ -173,6 +201,7 @@ def get_order(db: Session, order_id: int) -> Optional[OrderOut]:
         void_reason=db_order.void_reason,
         created_at=db_order.created_at.isoformat(),
         items=items_out,
+        feedback=feedback_out,
     )
 
 
@@ -193,3 +222,26 @@ def cancel_order(db: Session, order_id: int) -> bool:
         db_order.void_reason = "Cancelled by customer"
     db.commit()
     return True
+
+def create_order_feedback(db: Session, order_id: int, data: OrderFeedbackCreate) -> OrderFeedbackOut:
+    db_order = db.execute(select(Order).where(Order.id == order_id)).scalar_one_or_none()
+    if not db_order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    if db_order.status != "completed":
+        raise HTTPException(status_code=400, detail="Feedback allowed only for completed orders")
+    existing = db.execute(select(OrderFeedback).where(OrderFeedback.order_id == order_id)).scalar_one_or_none()
+    if existing:
+        raise HTTPException(status_code=409, detail="Feedback already submitted for this order")
+    fb = OrderFeedback(order_id=order_id, rating=data.rating, comment=data.comment)
+    db.add(fb)
+    db.commit()
+    db.refresh(fb)
+    return OrderFeedbackOut(
+        id=fb.id,
+        order_id=fb.order_id,
+        rating=fb.rating,
+        comment=fb.comment,
+        acknowledged_by_id=fb.acknowledged_by_id,
+        acknowledged_at=fb.acknowledged_at.isoformat() if fb.acknowledged_at else None,
+        created_at=fb.created_at.isoformat(),
+    )

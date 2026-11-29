@@ -2,11 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.schemas.order import OrderCreate, OrderOut
+from app.schemas.order import OrderCreate, OrderOut, OrderFeedbackCreate, OrderFeedbackOut
 from app.services.order_service import (
     create_order,
     get_order,
     cancel_order,
+    create_order_feedback,
 )
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
@@ -50,3 +51,11 @@ def cancel_order_route(
 
     # Return the updated order
     return get_order_route(order_id, db)
+
+@router.post("/{order_id}/feedback", response_model=OrderFeedbackOut, status_code=status.HTTP_201_CREATED)
+def submit_feedback_route(
+    order_id: int,
+    feedback: OrderFeedbackCreate,
+    db: Session = Depends(get_db),
+):
+    return create_order_feedback(db, order_id, feedback)

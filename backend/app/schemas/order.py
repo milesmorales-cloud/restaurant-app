@@ -66,5 +66,22 @@ class OrderOut(BaseModel):
     void_reason: Optional[str] = None
     created_at: str  # ISO 8601 UTC
     items: List[OrderItemOut]
+    feedback: Optional["OrderFeedbackOut"] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+class OrderFeedbackCreate(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+    comment: str = Field(..., min_length=1)
+
+
+class OrderFeedbackOut(BaseModel):
+    id: int
+    order_id: int
+    rating: int
+    comment: str
+    acknowledged_by_id: Optional[int] = None
+    acknowledged_at: Optional[str] = None
+    created_at: str
 
     model_config = ConfigDict(from_attributes=True)

@@ -119,3 +119,17 @@ class ReservationsListRequest(BaseModel):
     date: Optional[dt.date] = Field(default=None, description="Date in YYYY-MM-DD (defaults to today EAT)")
 
 
+
+
+class CounterFeedbackOut(BaseModel):
+    id: int
+    order_id: int
+    customer_name: str
+    order_type: str
+    item_names: List[str] = Field(default_factory=list)
+    rating: int
+    comment: str
+    acknowledged_at: Optional[str] = None
+    acknowledged_by: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)

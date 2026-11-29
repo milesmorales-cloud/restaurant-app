@@ -9,6 +9,7 @@ from app.models.restaurant import (
     MenuItem, Reservation, RestaurantTable, User, Receipt, AuditLog, Category
 )
 from app.models.order import Order, OrderItem
+from app.models.feedback import OrderFeedback
 from app.schemas.counter import (
     CounterOrderOut, OrderItemOut, ConfirmOrderRequest, StatusUpdateRequest,
     VoidOrderRequest, ReservationOut,
@@ -359,4 +360,72 @@ def toggle_counter_item_availability(db: Session, item_id: int, is_available: bo
         dietary_tags=item.dietary_tags or [],
         image_url=item.image_url,
         is_available=item.is_available,
+    )
+
+
+def list_counter_feedback(db: Session) -> List["CounterFeedbackOut"]:
+    from app.schemas.counter import CounterFeedbackOut
+    feedbacks = db.execute(select(OrderFeedback).order_by(OrderFeedback.created_at.desc())).scalars().all()
+    results = []
+    for fb in feedbacks:
+        order = db.execute(select(Order).where(Order.id == fb.order_id)).scalar_one_or_none()
+        item_names = []
+        if order:
+            for item in order.items:
+                mi = db.execute(select(MenuItem).where(MenuItem.id == item.menu_item_id)).scalar_one_or_none()
+                if mi:
+                    item_names.append(mi.name)
+        ack_by = None
+        if fb.acknowledged_by_id:
+            u = db.execute(select(User).where(User.id == fb.acknowledged_by_id)).scalar_one_or_none()
+            if u:
+                ack_by = u.username
+        results.append(CounterFeedbackOut(
+            id=fb.id,
+            order_id=fb.order_id,
+            customer_name=order.customer_name if order else "",
+            order_type=order.order_type if order else "",
+            item_names=item_names,
+            rating=fb.rating,
+            comment=fb.comment,
+            acknowledged_at=fb.acknowledged_at.isoformat() if fb.acknowledged_at else None,
+            acknowledged_by=ack_by,
+        ))
+    return results
+
+
+def acknowledge_feedback(db: Session, feedback_id: int, current_user: User):
+    from app.schemas.counter import CounterFeedbackOut
+    fb = db.execute(select(OrderFeedback).where(OrderFeedback.id == feedback_id)).scalar_one_or_none()
+    if not fb:
+        raise HTTPException(status_code=404, detail="Feedback not found")
+    fb.acknowledged_by_id = current_user.id
+    fb.acknowledged_at = datetime.now(timezone.utc)
+    audit = AuditLog(
+        actor_id=current_user.id,
+        action="feedback.acknowledged",
+        entity_type="order_feedback",
+        entity_id=fb.id,
+        details=f"Feedback acknowledged for order {fb.order_id}",
+    )
+    db.add(audit)
+    db.commit()
+    db.refresh(fb)
+    order = db.execute(select(Order).where(Order.id == fb.order_id)).scalar_one_or_none()
+    item_names = []
+    if order:
+        for item in order.items:
+            mi = db.execute(select(MenuItem).where(MenuItem.id == item.menu_item_id)).scalar_one_or_none()
+            if mi:
+                item_names.append(mi.name)
+    return CounterFeedbackOut(
+        id=fb.id,
+        order_id=fb.order_id,
+        customer_name=order.customer_name if order else "",
+        order_type=order.order_type if order else "",
+        item_names=item_names,
+        rating=fb.rating,
+        comment=fb.comment,
+        acknowledged_at=fb.acknowledged_at.isoformat() if fb.acknowledged_at else None,
+        acknowledged_by=current_user.username,
     )

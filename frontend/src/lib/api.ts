@@ -16,6 +16,7 @@ import {
   CounterMenuItemsOut,
   CounterMenuItemOut,
   ToggleAvailabilityRequest,
+  OrderFeedbackOut,
 } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -556,4 +557,29 @@ export function resolveImageUrl(url?: string | null): string | null {
   if (url.startsWith("/images/")) return url;
   if (url.startsWith("/uploads/")) return `${API_BASE}${url}`;
   return url;
+}
+
+export async function submitOrderFeedback(orderId: number, rating: number, comment: string): Promise<OrderFeedbackOut> {
+  const res = await fetch(`${API_BASE}/api/orders/${orderId}/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rating, comment }),
+  });
+  if (!res.ok) throw new Error("Failed to submit feedback");
+  return res.json();
+}
+
+export async function fetchCounterFeedback(): Promise<unknown[]> {
+  const res = await fetch(`${API_BASE}/api/counter/feedback`, { headers: getAuthHeader() });
+  if (!res.ok) throw new Error("Failed to fetch feedback");
+  return res.json();
+}
+
+export async function acknowledgeFeedback(id: number): Promise<unknown> {
+  const res = await fetch(`${API_BASE}/api/counter/feedback/${id}/acknowledge`, {
+    method: "PATCH",
+    headers: getAuthHeader(),
+  });
+  if (!res.ok) throw new Error("Failed to acknowledge feedback");
+  return res.json();
 }

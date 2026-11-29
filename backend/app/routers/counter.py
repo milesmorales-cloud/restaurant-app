@@ -10,11 +10,13 @@ from app.models.restaurant import User
 from app.schemas.counter import (
     CounterOrderList, CounterOrderOut, ConfirmOrderRequest,
     StatusUpdateRequest, VoidOrderRequest, ReservationOut,
-    CounterMenuItemsOut, CounterMenuItemOut, ToggleAvailabilityRequest
+    CounterMenuItemsOut, CounterMenuItemOut, ToggleAvailabilityRequest,
+    CounterFeedbackOut
 )
 from app.services.counter_service import (
     list_orders, confirm_order, update_order_status, void_order, list_reservations_for_date,
-    list_counter_menu_items, toggle_counter_item_availability
+    list_counter_menu_items, toggle_counter_item_availability,
+    list_counter_feedback, acknowledge_feedback
 )
 
 router = APIRouter(prefix="/api/counter", tags=["counter"])
@@ -93,3 +95,19 @@ def toggle_item_availability(
 ):
     """Toggle menu item availability (is_available) with audit log."""
     return toggle_counter_item_availability(db, item_id, request.is_available, current_user)
+
+@router.get("/feedback", response_model=list[CounterFeedbackOut])
+def get_feedback(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    return list_counter_feedback(db)
+
+
+@router.patch("/feedback/{feedback_id}/acknowledge", response_model=CounterFeedbackOut)
+def acknowledge_feedback_route(
+    feedback_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    return acknowledge_feedback(db, feedback_id, current_user)
