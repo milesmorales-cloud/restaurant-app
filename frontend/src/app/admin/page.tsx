@@ -546,10 +546,10 @@ export default function AdminDashboardPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-ink antialiased">
+    <div className="min-h-screen w-full max-w-7xl mx-auto px-4 sm:px-6 overflow-x-hidden bg-[#FAF8F5] text-ink antialiased">
       {/* Top Navigation Bar */}
       <header className="bg-white border-b border-border sticky top-0 z-30 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-stone-900 text-white flex items-center justify-center font-serif text-lg font-bold shadow-xs">
               M
@@ -569,7 +569,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
             <button
               onClick={() => loadData()}
               disabled={isRefreshing}
@@ -608,10 +608,10 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-8 border-t border-border/60 text-sm font-medium">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-nowrap justify-start items-center gap-6 overflow-x-auto border-b border-border/60 text-sm font-medium">
           <button
             onClick={() => setActiveTab("pnl")}
-            className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 ${
+            className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
               activeTab === "pnl"
                 ? "border-accent text-accent font-semibold"
                 : "border-transparent text-ink-muted hover:text-ink"
@@ -625,7 +625,7 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveTab("receipts")}
-            className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 ${
+            className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
               activeTab === "receipts"
                 ? "border-accent text-accent font-semibold"
                 : "border-transparent text-ink-muted hover:text-ink"
@@ -644,7 +644,7 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveTab("menu")}
-            className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 ${
+            className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
               activeTab === "menu"
                 ? "border-accent text-accent font-semibold"
                 : "border-transparent text-ink-muted hover:text-ink"
@@ -694,7 +694,7 @@ export default function AdminDashboardPage() {
 
         {/* Date Selector Header (for Tab 1 & Tab 2) */}
         {(activeTab === "pnl" || activeTab === "receipts") && (
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-xl border border-border shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-white p-4 rounded-xl border border-border shadow-xs">
             <div className="flex items-center gap-3">
               <label htmlFor={dateInputId} className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 Reporting Date (EAT):

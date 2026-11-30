@@ -32,7 +32,7 @@ export function Navbar() {
     >
       <Link
         href="/"
-        className={`font-display text-2xl md:text-3xl font-medium tracking-tight transition-colors ${
+        className={`font-display text-lg sm:text-xl font-medium tracking-tight whitespace-nowrap transition-colors ${
           isTransparent ? "text-white hover:text-amber-200" : "text-ink hover:text-accent"
         }`}
         aria-label="Saffron & Stone - Home"
@@ -40,7 +40,7 @@ export function Navbar() {
         Saffron & Stone
       </Link>
       <nav
-        className="flex gap-6 md:gap-8 font-medium text-sm tracking-wide items-center"
+        className="flex gap-3.5 sm:gap-6 font-medium text-sm tracking-wide items-center"
         aria-label="Main navigation"
       >
         <Link

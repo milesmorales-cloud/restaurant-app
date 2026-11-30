@@ -358,10 +358,10 @@ export default function CounterDashboardPage() {
       : kitchenOrders.filter((o) => o.status === kitchenFilter);
 
   return (
-    <div className="min-h-screen bg-surface pb-16">
+    <div className="min-h-screen w-full max-w-7xl mx-auto px-4 sm:px-6 overflow-x-hidden bg-surface pb-16">
       {/* Top Station Bar */}
       <div className="bg-surface-elevated border-b border-border sticky top-0 z-20 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
             <div>
@@ -379,7 +379,7 @@ export default function CounterDashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
             <button
               onClick={handleManualRefresh}
               disabled={isRefreshing}
@@ -411,10 +411,10 @@ export default function CounterDashboardPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-6 border-t border-border/60 text-sm font-medium">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-nowrap justify-start items-center gap-6 overflow-x-auto border-b border-border/60 text-sm font-medium">
           <button
             onClick={() => setActiveTab("orders")}
-            className={`py-3 border-b-2 transition-colors flex items-center gap-2 ${
+            className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
               activeTab === "orders"
                 ? "border-accent text-accent font-semibold"
                 : "border-transparent text-ink-muted hover:text-ink"
@@ -433,7 +433,7 @@ export default function CounterDashboardPage() {
           </button>
           <button
             onClick={() => setActiveTab("feedback")}
-            className={`py-3 border-b-2 transition-colors flex items-center gap-2 ${              activeTab === "feedback"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
+            className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${              activeTab === "feedback"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
           >
             <span>Client Feedback</span>
             <span className="text-xs px-2 py-0.5 rounded-full bg-stone-200 text-ink">
@@ -442,7 +442,7 @@ export default function CounterDashboardPage() {
           </button>
           <button
             onClick={() => setActiveTab("stock")}
-            className={`py-3 border-b-2 transition-colors flex items-center gap-2 ${              activeTab === "stock"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
+            className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${              activeTab === "stock"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
           >
             <span>Menu Stock</span>
             <span className="text-xs px-2 py-0.5 rounded-full bg-stone-200 text-ink">              {menuItems.length}
@@ -451,7 +451,7 @@ export default function CounterDashboardPage() {
 
           <button
             onClick={() => setActiveTab("reservations")}
-            className={`py-3 border-b-2 transition-colors flex items-center gap-2 ${
+            className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
               activeTab === "reservations"
                 ? "border-accent text-accent font-semibold"
                 : "border-transparent text-ink-muted hover:text-ink"

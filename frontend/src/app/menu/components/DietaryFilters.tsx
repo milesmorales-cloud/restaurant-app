@@ -1,6 +1,5 @@
 "use client";
 
-import { Switch } from "glisse";
 import { useState, useCallback } from "react";
 
 const DIETARY_TAGS = [
@@ -37,21 +36,30 @@ export function DietaryFilters({ onChange }: DietaryFiltersProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Dietary filters">
-      {DIETARY_TAGS.map(({ key, label }) => (
-        <label key={key} className="flex items-center gap-2 cursor-pointer">
-          <Switch
-            checked={active.includes(key)}
-            onCheckedChange={() => toggle(key)}
+      {DIETARY_TAGS.map(({ key, label }) => {
+        const isActive = active.includes(key);
+        return (
+          <button
+            key={key}
+            type="button"
+            role="switch"
+            aria-checked={isActive}
             aria-label={label}
-            className="data-[state=checked]:bg-accent data-[state=checked]:border-accent"
-          />
-          <span className="text-sm font-medium text-ink">{label}</span>
-        </label>
-      ))}
+            onClick={() => toggle(key)}
+            className={`flex items-center px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              isActive
+                ? "bg-[#3F6212] text-white"
+                : "bg-[#FFFDF9] text-[#1C1917] border border-[#E7DDD0] hover:border-[#C2410C] hover:text-[#C2410C]"
+            }`}
+          >
+            {label}
+          </button>
+        );
+      })}
       {active.length > 0 && (
         <button
           onClick={reset}
-          className="ml-2 text-sm font-medium text-accent hover:text-accent-hover transition-colors"
+          className="ml-2 px-3 py-1.5 text-xs font-medium text-[#C2410C] hover:text-[#3F6212] transition-colors"
         >
           Clear all
         </button>

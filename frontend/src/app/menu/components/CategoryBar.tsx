@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "glisse";
 import { useState, useEffect } from "react";
 
 interface Category {
@@ -30,27 +29,33 @@ export function CategoryBar({ categories, activeSlug, onChange }: CategoryBarPro
 
   return (
     <nav
-      className={`sticky top-0 z-40 flex flex-wrap gap-2 px-4 py-3 bg-surface/80 backdrop-blur-md border-b border-border transition-shadow ${isSticky ? "shadow-md" : ""}`}
+      className={`sticky top-0 z-40 flex flex-wrap gap-2 px-4 py-3 bg-[#FBF7F0]/80 backdrop-blur-md border-b border-[#E7DDD0] transition-shadow ${isSticky ? "shadow-md" : ""}`}
       role="tablist"
       aria-label="Menu categories"
     >
       {categories
         .filter(c => c.is_active)
         .sort((a, b) => a.display_order - b.display_order)
-        .map(category => (
-          <Button
-            key={category.slug}
-            role="tab"
-            aria-selected={activeSlug === category.slug}
-            aria-controls={`panel-${category.slug}`}
-            id={`tab-${category.slug}`}
-            variant={activeSlug === category.slug ? "filled" : "glass"}
-            className="whitespace-nowrap px-4 py-2 text-sm font-medium transition-colors"
-            onClick={() => onChange(category.slug)}
-          >
-            {category.name}
-          </Button>
-        ))}
+        .map(category => {
+          const isActive = activeSlug === category.slug;
+          return (
+            <button
+              key={category.slug}
+              role="tab"
+              aria-selected={isActive}
+              aria-controls={`panel-${category.slug}`}
+              id={`tab-${category.slug}`}
+              className={`whitespace-nowrap px-4 py-2 text-sm font-medium transition-colors rounded-full ${
+                isActive
+                  ? "bg-[#C2410C] text-white"
+                  : "bg-[#FFFDF9] text-[#1C1917] border border-[#E7DDD0] hover:border-[#C2410C] hover:text-[#C2410C]"
+              }`}
+              onClick={() => onChange(category.slug)}
+            >
+              {category.name}
+            </button>
+          );
+        })}
     </nav>
   );
 }
