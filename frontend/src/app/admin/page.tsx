@@ -64,13 +64,23 @@ const EXPENSE_CATEGORIES = [
 export default function AdminDashboardPage() {
   const router = useRouter();
 
+  // Mounted state to ensure identical server & first client render
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setMounted(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Auth sync
   const tokenSnapshot = useSyncExternalStore(
     subscribeStorage,
     () => (typeof window !== "undefined" ? localStorage.getItem("staff_auth_admin_token") : null),
     () => null
   );
-  const auth = typeof window !== "undefined" ? getStaffAuth("admin") : null;
+  const auth = mounted ? getStaffAuth("admin") : null;
 
   const [activeTab, setActiveTab] = useState<Tab>("pnl");
   const [selectedDate, setSelectedDate] = useState<string>(getTodayEat);
@@ -134,11 +144,12 @@ export default function AdminDashboardPage() {
 
   // Guard: Redirect to /staff/login if unauthenticated or role !== admin
   useEffect(() => {
+    if (!mounted) return;
     const currentAuth = getStaffAuth();
     if (!currentAuth?.token || currentAuth.role !== "admin") {
       router.replace("/staff/login");
     }
-  }, [tokenSnapshot, router]);
+  }, [mounted, tokenSnapshot, router]);
 
   // Flash message clear timer
   useEffect(() => {
@@ -149,6 +160,7 @@ export default function AdminDashboardPage() {
 
   // Initial and reactive data load via Promise
   useEffect(() => {
+    if (!mounted) return;
     let isMounted = true;
     const currentAuth = getStaffAuth("admin");
     if (!currentAuth?.token || currentAuth.role !== "admin") return;
@@ -189,7 +201,7 @@ export default function AdminDashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, [selectedDate, router]);
+  }, [mounted, selectedDate, router]);
 
   // Comprehensive data fetcher for actions & manual refresh
   const loadData = useCallback(
@@ -238,11 +250,12 @@ export default function AdminDashboardPage() {
 
   // 10s auto-polling (silent in-dashboard update, zero phone alerts)
   useEffect(() => {
+    if (!mounted) return;
     const interval = setInterval(() => {
       loadData(true);
     }, 10000);
     return () => clearInterval(interval);
-  }, [loadData]);
+  }, [mounted, loadData]);
 
   const handleLogout = () => {
     clearStaffAuth("admin");
@@ -510,18 +523,7 @@ export default function AdminDashboardPage() {
     }
   };
 
-  if (!auth || auth.role !== "admin") {
-    return (
-      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <div className="text-center p-8">
-          <div className="w-8 h-8 border-2 border-stone-800 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-sm text-stone-600">Verifying administrative access...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (isLoading && !financeSummary) {
+  if (!mounted || !auth || auth.role !== "admin" || (isLoading && !financeSummary)) {
     return (
       <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center">
         <div className="text-center p-8">

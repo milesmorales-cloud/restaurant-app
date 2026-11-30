@@ -11,6 +11,10 @@ interface CartContextType extends CartState {
   setReservationId: (id?: number) => void;
   getTotalItems: () => number;
   getSubtotal: () => number;
+  isCartOpen: boolean;
+  openCart: () => void;
+  closeCart: () => void;
+  setIsCartOpen: (open: boolean) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -30,6 +34,10 @@ function loadInitialCart(): CartState {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cartState, setCartState] = useState<CartState>(loadInitialCart);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  const openCart = useCallback(() => setIsCartOpen(true), []);
+  const closeCart = useCallback(() => setIsCartOpen(false), []);
 
   useEffect(() => {
     localStorage.setItem("cart", JSON.stringify(cartState));
@@ -92,6 +100,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setReservationId,
         getTotalItems,
         getSubtotal,
+        isCartOpen,
+        openCart,
+        closeCart,
+        setIsCartOpen,
       }}
     >
       {children}

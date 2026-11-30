@@ -4,6 +4,7 @@ import "./globals.css";
 import Link from "next/link";
 import { CartProvider } from "@/context/CartContext";
 import { Navbar, MainContent } from "@/components/Navbar";
+import { CartDrawer } from "@/components/CartDrawer";
 
 const display = Playfair_Display({
   variable: "--font-display",
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col bg-surface text-ink font-sans" suppressHydrationWarning>
         <CartProvider>
           <Navbar />
+          <CartDrawer />
           <MainContent>{children}</MainContent>
           <footer className="px-6 py-8 text-center text-xs text-ink-muted border-t border-border">
             <p>Saffron & Stone · Dar es Salaam, Tanzania</p>

@@ -1,33 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useCallback, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/lib/api";
-import { Button } from "glisse";
 import Link from "next/link";
 
 interface CartDrawerProps {
-  onClose: () => void;
+  onClose?: () => void;
 }
 
-export function CartDrawer({ onClose }: CartDrawerProps) {
-  const { items, removeItem, updateQuantity, getSubtotal } = useCart();
+const emptySubscribe = () => () => {};
 
-  if (items.length === 0) return null;
+export function CartDrawer({ onClose }: CartDrawerProps = {}) {
+  const { items, removeItem, updateQuantity, getSubtotal, isCartOpen, closeCart } = useCart();
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
-  const handleClose = () => {
-    document.body.style.overflow = "";
-    onClose();
-  };
+  const handleClose = useCallback(() => {
+    closeCart();
+    onClose?.();
+  }, [closeCart, onClose]);
 
-  return (
+  useEffect(() => {
+    if (isCartOpen && items.length > 0) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isCartOpen, items.length]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isCartOpen) {
+        handleClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isCartOpen, handleClose]);
+
+  if (!isCartOpen || items.length === 0) return null;
+
+  const content = (
     <>
+      {/* Backdrop */}
       <div
         className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity"
         onClick={handleClose}
         aria-hidden="true"
       />
-      <aside className="fixed right-0 top-0 h-full w-full max-w-md z-50 bg-surface-elevated border-l border-border shadow-xl flex flex-col">
+
+      {/* Drawer panel: full viewport height, unaffected by navbar stacking context */}
+      <aside
+        className="fixed inset-y-0 right-0 z-50 h-dvh w-full max-w-md bg-surface-elevated border-l border-border shadow-2xl flex flex-col"
+        role="dialog"
+        aria-label="Shopping Cart"
+        aria-modal="true"
+      >
         <div className="flex items-center justify-between p-4 border-b border-border">
           <h2 className="font-display text-xl font-medium text-ink">Your Order</h2>
           <button
@@ -89,7 +121,7 @@ export function CartDrawer({ onClose }: CartDrawerProps) {
           ))}
         </div>
 
-        <div className="border-t border-border p-4 space-y-3">
+        <div className="border-t border-border p-4 space-y-3 bg-surface-elevated">
           <div className="flex justify-between text-sm">
             <span className="text-ink-muted">Subtotal</span>
             <span className="font-display tabular-nums font-medium text-ink">
@@ -99,39 +131,43 @@ export function CartDrawer({ onClose }: CartDrawerProps) {
           <p className="text-xs text-ink-muted text-center">
             Taxes and fees will be calculated at checkout
           </p>
-          <Link href="/checkout" onClick={handleClose}>
-            <Button variant="filled" className="w-full py-4 text-lg">
-              Proceed to Checkout
-            </Button>
+          <Link
+            href="/checkout"
+            onClick={handleClose}
+            className="flex items-center justify-center w-full py-4 text-base sm:text-lg font-medium text-white bg-[#C2410C] hover:bg-[#9A3412] active:bg-[#9A3412] rounded-xl shadow-md shadow-[#C2410C]/25 transition-all duration-200"
+          >
+            Proceed to Checkout
           </Link>
         </div>
       </aside>
     </>
   );
+
+  if (mounted && typeof document !== "undefined") {
+    return createPortal(content, document.body);
+  }
+
+  return content;
 }
 
 export function CartButton({ className = "" }: { className?: string }) {
-  const { getTotalItems } = useCart();
-  const [isOpen, setIsOpen] = useState(false);
+  const { getTotalItems, openCart } = useCart();
   const totalItems = getTotalItems();
 
   return (
-    <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className={`relative p-2 rounded-lg transition-colors focus:outline-none ${className || "hover:bg-stone-100 text-ink"}`}
-        aria-label={`Cart${totalItems > 0 ? `, ${totalItems} items` : ", empty"}`}
-      >
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-        </svg>
-        {totalItems > 0 && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 bg-accent text-white text-xs font-medium rounded-full flex items-center justify-center">
-            {totalItems > 99 ? "99+" : totalItems}
-          </span>
-        )}
-      </button>
-      {isOpen && <CartDrawer onClose={() => setIsOpen(false)} />}
-    </>
+    <button
+      onClick={openCart}
+      className={`relative p-2 rounded-lg transition-colors focus:outline-none ${className || "hover:bg-stone-100 text-ink"}`}
+      aria-label={`Cart${totalItems > 0 ? `, ${totalItems} items` : ", empty"}`}
+    >
+      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+      </svg>
+      {totalItems > 0 && (
+        <span className="absolute -top-1 -right-1 w-5 h-5 bg-accent text-white text-xs font-medium rounded-full flex items-center justify-center">
+          {totalItems > 99 ? "99+" : totalItems}
+        </span>
+      )}
+    </button>
   );
 }

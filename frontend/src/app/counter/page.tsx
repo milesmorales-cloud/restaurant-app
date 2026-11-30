@@ -32,13 +32,23 @@ export default function CounterDashboardPage() {
   const router = useRouter();
   const customEtaInputId = useId();
 
+  // Mounted state to ensure identical server & first client render
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setMounted(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Reactive staff auth sync
   const tokenSnapshot = useSyncExternalStore(
     subscribeStorage,
     () => (typeof window !== "undefined" ? localStorage.getItem("staff_auth_counterman_token") : null),
     () => null
   );
-  const auth = typeof window !== "undefined" ? getStaffAuth("counterman") : null;
+  const auth = mounted ? getStaffAuth("counterman") : null;
 
   const [activeTab, setActiveTab] = useState<Tab>("orders");
   const [kitchenFilter, setKitchenFilter] = useState<KitchenFilter>("all");
@@ -74,14 +84,16 @@ export default function CounterDashboardPage() {
 
   // Auth verification effect
   useEffect(() => {
+    if (!mounted) return;
     const currentAuth = getStaffAuth("counterman");
     if (!currentAuth?.token) {
       router.replace("/staff/login");
     }
-  }, [tokenSnapshot, router]);
+  }, [mounted, tokenSnapshot, router]);
 
   // Initial and reactive data load via Promise
   useEffect(() => {
+    if (!mounted) return;
     let isMounted = true;
     const currentAuth = getStaffAuth("counterman");
     if (!currentAuth?.token) return;
@@ -112,11 +124,11 @@ export default function CounterDashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, [selectedDate, router]);
+  }, [mounted, selectedDate, router]);
 
   // Load menu stock when stock tab is active
   useEffect(() => {
-    if (activeTab !== "stock") return;
+    if (!mounted || activeTab !== "stock") return;
 
     let isMounted = true;
     const currentAuth = getStaffAuth("counterman");
@@ -140,10 +152,11 @@ export default function CounterDashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, [activeTab, router]);
+  }, [mounted, activeTab, router]);
 
   // Auto-poll every 10 seconds
   useEffect(() => {
+    if (!mounted) return;
     const interval = setInterval(() => {
       if (!getStaffAuth("counterman")?.token) return;
       Promise.all([
@@ -160,7 +173,7 @@ export default function CounterDashboardPage() {
     }, 10000);
 
     return () => clearInterval(interval);
-  }, [selectedDate]);
+  }, [mounted, selectedDate]);
 
   // Manual refresh callback
   const handleManualRefresh = useCallback(async () => {
@@ -317,7 +330,7 @@ export default function CounterDashboardPage() {
     }
   };
 
-  if (!auth) {
+  if (!mounted || !auth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">
         <p className="text-ink-muted text-sm font-medium animate-pulse">
