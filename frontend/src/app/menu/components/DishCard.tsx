@@ -52,6 +52,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
       price_cents: item.price_cents,
       currency: item.currency,
       dietary_tags: item.dietary_tags,
+      image_url: item.image_url,
     });
   };
 

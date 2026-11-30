@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
-import { fetchOrder, cancelOrder } from "@/lib/api";
+import { fetchOrder, cancelOrder, submitOrderFeedback } from "@/lib/api";
 import { formatPrice } from "@/lib/api";
 import { OrderOut, OrderType } from "@/types/api";
 import { Button } from "glisse";
@@ -70,6 +70,9 @@ export default function OrderDetailPage() {
   const params = useParams();
   const orderId = params.id ? Number(params.id) : null;
   const [order, setOrder] = useState<OrderOut | null>(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isCancelling, setIsCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -490,6 +493,37 @@ export default function OrderDetailPage() {
             <p className="mt-2 text-xs text-ink-muted">
               Orders can be cancelled while in pending status prior to kitchen confirmation.
             </p>
+          </div>
+        )}
+
+        {order.status === "completed" && (
+          <div className="mt-6 rounded-2xl border border-stone-200 bg-white p-6">
+            {order.feedback ? (
+              <div>
+                <h3 className="font-display text-lg font-medium text-ink mb-2">Thank you for your feedback</h3>
+                <p className="text-sm text-ink-muted">Rating: {order.feedback.rating}/5</p>
+                <p className="text-sm text-ink mt-2">{order.feedback.comment}</p>
+              </div>
+            ) : (
+              <div>
+                <h3 className="font-display text-lg font-medium text-ink mb-4">Share a Recommendation for the Kitchen</h3>
+                <div className="flex gap-2 mb-4">
+                  {[1,2,3,4,5].map(n => (
+                    <button key={n} onClick={() => setRating(n)} className={n <= rating ? "text-amber-500" : "text-stone-300"}>★</button>
+                  ))}
+                </div>
+                <textarea value={comment} onChange={e => setComment(e.target.value)} className="w-full border rounded-lg p-3 text-sm" rows={3} placeholder="Your recommendation..." />
+                <Button className="mt-3" onClick={async () => {
+                  setSubmitting(true);
+                  try {
+                    const fb = await submitOrderFeedback(order.id, rating, comment);
+                    setOrder({ ...order, feedback: fb });
+                  } finally { setSubmitting(false); }
+                }} disabled={submitting || !comment.trim()}>
+                  {submitting ? "Submitting..." : "Submit"}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>

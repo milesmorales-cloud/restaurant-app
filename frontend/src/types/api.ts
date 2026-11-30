@@ -107,6 +107,7 @@ export interface CartItem {
   price_cents: number;
   currency: string;
   quantity: number;
+  image_url?: string | null;
   dietary_tags?: string[];
 }
 
@@ -306,3 +307,15 @@ export interface ToggleAvailabilityRequest {
   is_available: boolean;
 }
 
+
+export interface CounterFeedbackOut {
+  id: number;
+  order_id: number;
+  customer_name: string;
+  order_type: string;
+  item_names: string[];
+  rating: number;
+  comment: string;
+  acknowledged_at?: string | null;
+  acknowledged_by?: string | null;
+}

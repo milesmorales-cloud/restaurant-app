@@ -3,7 +3,7 @@
 import { useEffect, useCallback, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useCart } from "@/context/CartContext";
-import { formatPrice } from "@/lib/api";
+import { formatPrice, resolveImageUrl } from "@/lib/api";
 import Link from "next/link";
 
 interface CartDrawerProps {
@@ -48,14 +48,14 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity animate-[cart-backdrop-in_0.2s_ease-out]"
         onClick={handleClose}
         aria-hidden="true"
       />
 
-      {/* Drawer panel: full viewport height, unaffected by navbar stacking context */}
+      {/* Floating panel */}
       <aside
-        className="fixed inset-y-0 right-0 z-50 h-dvh w-full max-w-md bg-surface-elevated border-l border-border shadow-2xl flex flex-col"
+        className="fixed top-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[400px] max-h-[85vh] flex flex-col rounded-3xl border border-[#E7DDD0] bg-[#FFFDF9]/95 backdrop-blur-xl shadow-2xl overflow-hidden animate-[cart-panel-in_0.2s_ease-out]"
         role="dialog"
         aria-label="Shopping Cart"
         aria-modal="true"
@@ -73,11 +73,15 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar">
           {items.map((item) => (
             <div key={item.menu_item_id} className="flex gap-4">
               <div className="w-20 h-20 bg-stone-100 rounded-lg flex-shrink-0 overflow-hidden">
-                <div className="w-full h-full bg-stone-200" />
+                <img
+                  src={resolveImageUrl(item.image_url) ?? "https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=400&h=300&fit=crop&crop=center"}
+                  alt={item.name}
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-medium text-ink truncate">{item.name}</h3>
@@ -152,7 +156,8 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
 
 export function CartButton({ className = "" }: { className?: string }) {
   const { getTotalItems, openCart } = useCart();
-  const totalItems = getTotalItems();
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const totalItems = isHydrated ? getTotalItems() : 0;
 
   return (
     <button
@@ -163,7 +168,7 @@ export function CartButton({ className = "" }: { className?: string }) {
       <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
       </svg>
-      {totalItems > 0 && (
+      {isHydrated && totalItems > 0 && (
         <span className="absolute -top-1 -right-1 w-5 h-5 bg-accent text-white text-xs font-medium rounded-full flex items-center justify-center">
           {totalItems > 99 ? "99+" : totalItems}
         </span>

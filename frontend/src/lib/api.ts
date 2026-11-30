@@ -17,6 +17,7 @@ import {
   CounterMenuItemOut,
   ToggleAvailabilityRequest,
   OrderFeedbackOut,
+  CounterFeedbackOut,
 } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -600,16 +601,16 @@ export async function submitOrderFeedback(orderId: number, rating: number, comme
   return res.json();
 }
 
-export async function fetchCounterFeedback(): Promise<unknown[]> {
-  const res = await fetch(`${API_BASE}/api/counter/feedback`, { headers: getAuthHeader() });
+export async function fetchCounterFeedback(): Promise<CounterFeedbackOut[]> {
+  const res = await fetch(`${API_BASE}/api/counter/feedback`, { headers: getAuthHeader("counterman") });
   if (!res.ok) throw new Error("Failed to fetch feedback");
   return res.json();
 }
 
-export async function acknowledgeFeedback(id: number): Promise<unknown> {
+export async function acknowledgeFeedback(id: number): Promise<CounterFeedbackOut> {
   const res = await fetch(`${API_BASE}/api/counter/feedback/${id}/acknowledge`, {
     method: "PATCH",
-    headers: getAuthHeader(),
+    headers: getAuthHeader("counterman"),
   });
   if (!res.ok) throw new Error("Failed to acknowledge feedback");
   return res.json();

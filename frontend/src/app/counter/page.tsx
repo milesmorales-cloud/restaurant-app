@@ -12,13 +12,15 @@ import {
   fetchCounterReservations,
   fetchCounterMenu,
   toggleCounterItemAvailability,
+  fetchCounterFeedback,
+  acknowledgeFeedback,
   formatPrice,
   formatEatTime,
 } from "@/lib/api";
-import { CounterOrder, CounterReservation, CounterMenuItemOut } from "@/types/api";
+import { CounterOrder, CounterReservation, CounterMenuItemOut, CounterFeedbackOut } from "@/types/api";
 import { Switch } from "glisse";
 
-type Tab = "orders" | "reservations" | "stock";
+type Tab = "orders" | "reservations" | "stock" | "feedback";
 type KitchenFilter = "all" | "confirmed" | "preparing" | "ready";
 
 const ETA_PRESETS = [15, 25, 35, 45];
@@ -56,6 +58,7 @@ export default function CounterDashboardPage() {
   const [orders, setOrders] = useState<CounterOrder[]>([]);
   const [reservations, setReservations] = useState<CounterReservation[]>([]);
   const [menuItems, setMenuItems] = useState<CounterMenuItemOut[]>([]);
+  const [feedbackList, setFeedbackList] = useState<CounterFeedbackOut[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     // Current date in EAT (UTC+3)
     const now = new Date();
@@ -101,11 +104,13 @@ export default function CounterDashboardPage() {
     Promise.all([
       fetchCounterOrders(),
       fetchCounterReservations(selectedDate),
+      fetchCounterFeedback(),
     ])
-      .then(([ordersData, reservationsData]) => {
+      .then(([ordersData, reservationsData, feedbackData]) => {
         if (isMounted) {
           setOrders(ordersData);
           setReservations(reservationsData);
+          setFeedbackList(feedbackData);
           setIsLoading(false);
         }
       })
@@ -162,10 +167,12 @@ export default function CounterDashboardPage() {
       Promise.all([
         fetchCounterOrders(),
         fetchCounterReservations(selectedDate),
+        fetchCounterFeedback(),
       ])
-        .then(([ordersData, reservationsData]) => {
+        .then(([ordersData, reservationsData, feedbackData]) => {
           setOrders(ordersData);
           setReservations(reservationsData);
+          setFeedbackList(feedbackData);
         })
         .catch(() => {
           // silent polling fail
@@ -422,6 +429,15 @@ export default function CounterDashboardPage() {
               }`}
             >
               {pendingOrders.length + kitchenOrders.length}
+            </span>
+          </button>
+          <button
+            onClick={() => setActiveTab("feedback")}
+            className={`py-3 border-b-2 transition-colors flex items-center gap-2 ${              activeTab === "feedback"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
+          >
+            <span>Client Feedback</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-200 text-ink">
+              {feedbackList.filter(f => !f.acknowledged_at).length}
             </span>
           </button>
           <button
@@ -974,6 +990,28 @@ export default function CounterDashboardPage() {
                 ))}
               </div>
             )}
+          </div>
+        ) : activeTab === "feedback" ? (
+          <div className="space-y-6">
+            {feedbackList.map(fb => (
+              <div key={fb.id} className="rounded-2xl border border-stone-200 bg-white p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-semibold text-ink">{fb.customer_name}</p>
+                    <p className="text-xs text-ink-muted">{fb.order_type} · {fb.item_names.join(", ")}</p>
+                  </div>
+                  <div className="text-amber-500">{"★".repeat(fb.rating)}{"☆".repeat(5-fb.rating)}</div>
+                </div>
+                <p className="text-sm text-ink mt-3">{fb.comment}</p>
+                {fb.acknowledged_at ? (
+                  <p className="text-xs text-emerald-600 mt-3">Shared with Kitchen by {fb.acknowledged_by}</p>
+                ) : (
+                  <button onClick={async () => { const updated = await acknowledgeFeedback(fb.id); setFeedbackList(fl => fl.map(x => x.id === fb.id ? updated : x)); }} className="mt-3 px-4 py-2 rounded-lg bg-accent text-white text-sm">
+                    Shared with Kitchen
+                  </button>
+                )}
+              </div>
+            ))}
           </div>
         ) : (
           /* Menu Stock Panel */
