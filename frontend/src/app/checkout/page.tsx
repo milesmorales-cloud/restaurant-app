@@ -131,21 +131,52 @@ function CheckoutContent() {
             <h2 className="font-display text-lg font-medium text-ink mb-4">Order Type</h2>
             <div className="grid grid-cols-3 gap-3">
               {[
-                { value: "pickup" as OrderType, label: "Pickup / Takeaway", desc: "Collect from restaurant" },
-                { value: "delivery" as OrderType, label: "Delivery", desc: "Delivered to your address" },
-                { value: "reservation_preorder" as OrderType, label: "Reservation Pre-order", desc: "Ready at your table" },
+                {
+                  value: "pickup" as OrderType,
+                  label: "Pickup / Takeaway",
+                  desc: "Collect from restaurant",
+                  icon: (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                    </svg>
+                  )
+                },
+                {
+                  value: "delivery" as OrderType,
+                  label: "Delivery",
+                  desc: "Delivered to your address",
+                  icon: (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8m0 0l3-3m-3 3l3 3m6 1a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1h8" />
+                    </svg>
+                  )
+                },
+                {
+                  value: "reservation_preorder" as OrderType,
+                  label: "Reservation Pre-order",
+                  desc: "Ready at your table",
+                  icon: (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  )
+                },
               ].map((type) => (
                 <button
                   key={type.value}
                   onClick={() => setOrderType(type.value)}
-                  className={`p-4 rounded-xl border-2 transition-all text-left ${
+                  className={`relative flex flex-col items-center justify-center gap-2 p-4 rounded-xl border-2 min-h-[44px] transition-all text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
                     orderType === type.value
-                      ? "border-accent bg-accent/5"
-                      : "border-border hover:border-stone-300"
+                      ? "border-accent bg-accent/5 ring-2 ring-accent/20"
+                      : "border-border bg-surface hover:border-stone-300 hover:bg-stone-50"
                   }`}
+                  aria-pressed={orderType === type.value}
                 >
-                  <p className="font-medium text-ink">{type.label}</p>
-                  <p className="text-sm text-ink-muted mt-1">{type.desc}</p>
+                  <span className={`text-ink transition-colors ${orderType === type.value ? "text-accent" : "text-ink-muted"}`}>
+                    {type.icon}
+                  </span>
+                  <p className="font-medium text-ink text-sm leading-tight">{type.label}</p>
+                  <p className="text-xs text-ink-muted leading-tight">{type.desc}</p>
                 </button>
               ))}
             </div>
@@ -286,13 +317,13 @@ function CheckoutContent() {
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-ink-muted">Service Fee</span>
+                <span className="text-ink font-medium">Service Fee (10%)</span>
                 <span className="font-display tabular-nums font-medium text-ink">
                   {formatPrice(Math.round(subtotal * 0.1), currency)}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-ink-muted">Estimated Tax</span>
+                <span className="text-ink font-medium">Estimated Tax (18%)</span>
                 <span className="font-display tabular-nums font-medium text-ink">
                   {formatPrice(Math.round(subtotal * 0.18), currency)}
                 </span>

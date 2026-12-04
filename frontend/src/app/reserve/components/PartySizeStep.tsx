@@ -39,7 +39,7 @@ export function PartySizeStep({ partySize, onChange, onNext }: PartySizeStepProp
       </div>
 
       <div className="pt-4">
-        <Button className="w-full py-4 text-lg" onClick={onNext} disabled={!partySize}>
+        <Button className="w-full py-4 text-lg min-h-[44px]" onClick={onNext} disabled={!partySize}>
           Continue
         </Button>
       </div>

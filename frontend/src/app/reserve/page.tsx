@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { AvailableSlot, Reservation } from "@/types/api";
 import { PartySizeStep } from "./components/PartySizeStep";
 import { DateStep } from "./components/DateStep";
@@ -8,8 +8,18 @@ import { TimeSlotsStep } from "./components/TimeSlotsStep";
 import { GuestDetailsStep } from "./components/GuestDetailsStep";
 import { ConfirmationStep } from "./components/ConfirmationStep";
 import { SuccessStep } from "./components/SuccessStep";
+import { Stepper } from "./components/Stepper";
 
 type Step = "party" | "date" | "time" | "details" | "confirm" | "success";
+
+const STEP_CONFIG: Record<Step, { label: string; order: number }> = {
+  party: { label: "Party size", order: 1 },
+  date: { label: "Date", order: 2 },
+  time: { label: "Time", order: 3 },
+  details: { label: "Details", order: 4 },
+  confirm: { label: "Confirm", order: 5 },
+  success: { label: "Done", order: 6 },
+};
 
 export default function ReservePage() {
   const [step, setStep] = useState<Step>("party");
@@ -43,6 +53,18 @@ export default function ReservePage() {
     setFormData({ name: "", phone: "", email: "", requests: "" });
     setReservation(null);
   };
+
+  const steps = useMemo(() => {
+    const stepOrder: Step[] = ["party", "date", "time", "details", "confirm", "success"];
+    const currentIndex = stepOrder.indexOf(step);
+
+    return stepOrder.map((s, index) => ({
+      id: s,
+      label: STEP_CONFIG[s].label,
+      isActive: s === step,
+      isComplete: index < currentIndex,
+    }));
+  }, [step]);
 
   const renderStep = () => {
     switch (step) {
@@ -115,6 +137,8 @@ export default function ReservePage() {
           <p className="text-sm text-accent font-medium tracking-wider uppercase mb-2">Saffron & Stone</p>
           <h1 className="font-display text-3xl md:text-4xl font-medium text-ink">Reserve a Table</h1>
         </header>
+
+        <Stepper steps={steps} className="mb-8" />
 
         <div className="bg-surface-elevated border border-border rounded-2xl p-6 md:p-8 shadow-sm">
           {renderStep()}

@@ -81,8 +81,8 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
           <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-4 py-1.5 shadow-md flex items-center gap-3">
             <button
               onClick={handleDecrement}
-              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink"
-              aria-label="Decrease quantity"
+              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink active:scale-[0.95] transition-transform duration-100"
+              aria-label={`Decrease quantity of ${item.name}`}
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
@@ -91,8 +91,8 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
             <span className="font-display tabular-nums font-medium text-ink w-8 text-center">{quantity}</span>
             <button
               onClick={handleIncrement}
-              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink"
-              aria-label="Increase quantity"
+              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink active:scale-[0.95] transition-transform duration-100"
+              aria-label={`Increase quantity of ${item.name}`}
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -128,7 +128,8 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
               <button
                 onClick={handleDecrement}
                 disabled={isUnavailable}
-                className="flex-1 h-10 rounded-lg border border-border flex items-center justify-center hover:bg-stone-100 disabled:opacity-50 transition-colors text-ink font-medium"
+                className="flex-1 h-10 rounded-lg border border-border flex items-center justify-center hover:bg-stone-100 disabled:opacity-50 transition-colors text-ink font-medium active:scale-[0.95] transition-transform duration-100"
+                aria-label={`Remove ${item.name} from order`}
               >
                 <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
@@ -138,7 +139,8 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
               <button
                 onClick={handleIncrement}
                 disabled={isUnavailable}
-                className="flex-1 h-10 rounded-lg border border-accent bg-accent text-white flex items-center justify-center hover:bg-accent-hover disabled:opacity-50 transition-colors font-medium"
+                className="flex-1 h-10 rounded-lg border border-accent bg-accent text-white flex items-center justify-center hover:bg-accent-hover disabled:opacity-50 transition-colors font-medium active:scale-[0.95] transition-transform duration-100"
+                aria-label={`Add another ${item.name}`}
               >
                 Add Another
                 <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
@@ -152,7 +154,8 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
               disabled={isUnavailable}
               className={`w-full h-10 rounded-lg font-medium transition-colors ${isUnavailable
                 ? "bg-stone-200 text-stone-500 cursor-not-allowed"
-                : "bg-accent text-white hover:bg-accent-hover"}`}
+                : "bg-accent text-white hover:bg-accent-hover active:scale-[0.98] transition-transform duration-100"}`}
+              aria-label={isUnavailable ? `${item.name} is unavailable` : `Add ${item.name} to order`}
             >
               {isUnavailable ? "Unavailable" : "Add to Order"}
             </button>

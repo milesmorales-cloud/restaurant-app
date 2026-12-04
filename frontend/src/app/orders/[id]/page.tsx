@@ -199,7 +199,7 @@ export default function OrderDetailPage() {
             <div className="flex items-center gap-3">
               <h1 className="font-display text-3xl font-medium text-ink">Order #{order.id}</h1>
               {isActivelyTracking && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors duration-400">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   Live Status
                 </span>
@@ -209,7 +209,7 @@ export default function OrderDetailPage() {
           </div>
           <div>
             <span
-              className={`inline-block px-3.5 py-1.5 rounded-full text-sm font-medium tracking-wide ${
+              className={`inline-block px-3.5 py-1.5 rounded-full text-sm font-medium tracking-wide transition-all duration-400 ease-out ${
                 STATUS_BADGE_STYLES[order.status] || "bg-stone-100 text-stone-800"
               }`}
             >
@@ -293,7 +293,7 @@ export default function OrderDetailPage() {
                 aria-hidden="true"
               >
                 <div
-                  className="h-full bg-accent transition-all duration-500"
+                  className="h-full bg-accent transition-all duration-400 ease-out"
                   style={{
                     width: `${Math.min(100, (Math.max(0, currentStep) / (TRACKER_STEPS.length - 1)) * 100)}%`,
                   }}
@@ -307,7 +307,7 @@ export default function OrderDetailPage() {
                 return (
                   <div key={step.key} className="flex flex-col items-center text-center relative z-10 px-1">
                     <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold transition-all duration-300 ${
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold transition-all duration-400 ease-out ${
                         isPassed
                           ? "bg-accent text-white"
                           : isCurrent
@@ -325,7 +325,7 @@ export default function OrderDetailPage() {
                     </div>
                     <div className="mt-3">
                       <p
-                        className={`text-xs font-medium tracking-tight ${
+                        className={`text-xs font-medium tracking-tight transition-colors duration-400 ${
                           isCurrent ? "text-accent font-semibold" : isPassed ? "text-ink" : "text-ink-muted"
                         }`}
                       >
@@ -352,7 +352,7 @@ export default function OrderDetailPage() {
                   <div key={step.key} className="flex items-start gap-3.5">
                     <div className="relative flex flex-col items-center">
                       <div
-                        className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold ${
+                        className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-all duration-400 ease-out ${
                           isPassed
                             ? "bg-accent text-white"
                             : isCurrent
@@ -370,7 +370,7 @@ export default function OrderDetailPage() {
                       </div>
                       {idx < TRACKER_STEPS.length - 1 && (
                         <div
-                          className={`w-0.5 h-6 mt-1 ${isPassed ? "bg-accent" : "bg-border"}`}
+                          className={`w-0.5 h-6 mt-1 transition-colors duration-400 ${isPassed ? "bg-accent" : "bg-border"}`}
                           aria-hidden="true"
                         />
                       )}
@@ -378,7 +378,7 @@ export default function OrderDetailPage() {
                     <div className="pt-0.5">
                       <div className="flex items-center gap-2">
                         <p
-                          className={`text-sm ${
+                          className={`text-sm transition-colors duration-400 ${
                             isCurrent ? "font-semibold text-accent" : isPassed ? "font-medium text-ink" : "text-ink-muted"
                           }`}
                         >
@@ -507,9 +507,22 @@ export default function OrderDetailPage() {
             ) : (
               <div>
                 <h3 className="font-display text-lg font-medium text-ink mb-4">Share a Recommendation for the Kitchen</h3>
-                <div className="flex gap-2 mb-4">
+                <div className="flex gap-2 mb-4" role="radiogroup" aria-label="Rating">
                   {[1,2,3,4,5].map(n => (
-                    <button key={n} onClick={() => setRating(n)} className={n <= rating ? "text-amber-500" : "text-stone-300"}>★</button>
+                    <button
+                      key={n}
+                      role="radio"
+                      aria-checked={rating === n}
+                      onClick={() => setRating(n)}
+                      className={`transition-all duration-200 ease-out ${
+                        n <= rating ? "text-amber-500" : "text-stone-300 hover:text-amber-300"
+                      }`}
+                      aria-label={`${n} star${n > 1 ? 's' : ''}`}
+                    >
+                      <svg className="w-6 h-6" fill={n <= rating ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                      </svg>
+                    </button>
                   ))}
                 </div>
                 <textarea value={comment} onChange={e => setComment(e.target.value)} className="w-full border rounded-lg p-3 text-sm" rows={3} placeholder="Your recommendation..." />

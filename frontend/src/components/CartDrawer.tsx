@@ -48,14 +48,14 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity animate-[cart-backdrop-in_0.2s_ease-out]"
+        className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm cart-drawer-backdrop animate-[cart-backdrop-in_var(--duration-drawer)_var(--ease-drawer)]"
         onClick={handleClose}
         aria-hidden="true"
       />
 
       {/* Floating panel */}
       <aside
-        className="fixed top-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[400px] max-h-[85vh] flex flex-col rounded-3xl border border-[#E7DDD0] bg-[#FFFDF9]/95 backdrop-blur-xl shadow-2xl overflow-hidden animate-[cart-panel-in_0.2s_ease-out]"
+        className="fixed top-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[400px] max-h-[85vh] flex flex-col rounded-3xl border border-[#E7DDD0] bg-[#FFFDF9]/95 backdrop-blur-xl shadow-2xl overflow-hidden cart-drawer-panel animate-[cart-panel-in_var(--duration-drawer)_var(--ease-drawer)] overscroll-contain"
         role="dialog"
         aria-label="Shopping Cart"
         aria-modal="true"

@@ -11,6 +11,14 @@
   --color-available: #3F6212;
   --color-available-bg: #ECFCCB;
   --color-unavailable: #C2410C;
+
+  /* Animation tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-drawer: 300ms;
 }
 
 @theme inline {
@@ -41,6 +49,45 @@
   }
 }
 
+/* Global focus-visible styles - unified across the app */
+@layer base {
+  :focus-visible {
+    outline: none;
+    ring: 2px;
+    ring-offset: 2px;
+    ring-color: var(--color-accent);
+    ring-offset-color: var(--color-surface);
+  }
+}
+
+/* Reduced motion - gentler variants, not zero */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Keep essential comprehension transitions */
+  .cart-drawer-panel,
+  .cart-drawer-backdrop {
+    animation: none !important;
+  }
+
+  /* Ensure cart drawer still appears instantly without motion */
+  .cart-drawer-panel {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .cart-drawer-backdrop {
+    opacity: 1 !important;
+  }
+}
+
 @keyframes cart-panel-in {
   from {
     opacity: 0;
@@ -59,6 +106,16 @@
   to {
     opacity: 1;
   }
+}
+
+@keyframes cart-panel-in-reduced {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cart-backdrop-in-reduced {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .no-scrollbar {

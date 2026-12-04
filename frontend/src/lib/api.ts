@@ -13,7 +13,6 @@ import {
   AdminMenuItemCreate,
   AdminMenuItemUpdate,
   ImageUploadResponse,
-  CounterMenuItemsOut,
   CounterMenuItemOut,
   ToggleAvailabilityRequest,
   OrderFeedbackOut,

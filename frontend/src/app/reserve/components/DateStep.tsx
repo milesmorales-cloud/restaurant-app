@@ -49,7 +49,7 @@ export function DateStep({ date, onChange, onNext, onBack }: DateStepProps) {
           onChange={e => onChange(e.target.value)}
           min={minDate}
           max={maxDate}
-          className="w-full sm:w-64 px-4 py-3 text-center text-lg font-display tabular-nums border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+          className="w-full sm:w-64 px-4 py-3 text-center text-lg font-display tabular-nums border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent min-h-[44px]"
           aria-label="Reservation date"
         />
         {date && (

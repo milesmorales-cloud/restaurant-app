@@ -46,11 +46,11 @@ export function DietaryFilters({ onChange }: DietaryFiltersProps) {
             aria-checked={isActive}
             aria-label={label}
             onClick={() => toggle(key)}
-            className={`flex items-center px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+            className={`flex items-center px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-150 ease-out ${
               isActive
-                ? "bg-[#3F6212] text-white"
-                : "bg-[#FFFDF9] text-[#1C1917] border border-[#E7DDD0] hover:border-[#C2410C] hover:text-[#C2410C]"
-            }`}
+                ? "bg-[#3F6212] text-white shadow-sm"
+                : "bg-[#FFFDF9] text-[#1C1917] border border-[#E7DDD0] hover:border-[#C2410C] hover:text-[#C2410C] hover:bg-[#FBF7F0]"
+            } focus-visible:ring-2 focus-visible:ring-[#C2410C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF7F0]}`}
           >
             {label}
           </button>
@@ -59,7 +59,7 @@ export function DietaryFilters({ onChange }: DietaryFiltersProps) {
       {active.length > 0 && (
         <button
           onClick={reset}
-          className="ml-2 px-3 py-1.5 text-xs font-medium text-[#C2410C] hover:text-[#3F6212] transition-colors"
+          className="ml-2 px-3 py-1.5 text-xs font-medium text-[#C2410C] hover:text-[#3F6212] transition-colors focus-visible:ring-2 focus-visible:ring-[#C2410C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF7F0]"
         >
           Clear all
         </button>
