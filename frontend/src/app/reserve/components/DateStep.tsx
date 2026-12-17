@@ -15,8 +15,9 @@ export function DateStep({ date, onChange, onNext, onBack }: DateStepProps) {
   const max = new Date();
   max.setDate(today.getDate() + 60);
 
-  const minDate = today.toISOString().split("T")[0];
-  const maxDate = max.toISOString().split("T")[0];
+  // Use local date (YYYY-MM-DD) for date input, not UTC
+  const minDate = today.toLocaleDateString("en-CA");
+  const maxDate = max.toLocaleDateString("en-CA");
 
   // Initialize date to today if not provided
   useEffect(() => {

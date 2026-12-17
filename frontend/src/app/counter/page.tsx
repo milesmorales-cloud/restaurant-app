@@ -18,7 +18,6 @@ import {
   formatEatTime,
 } from "@/lib/api";
 import { CounterOrder, CounterReservation, CounterMenuItemOut, CounterFeedbackOut } from "@/types/api";
-import { Switch } from "glisse";
 import { RefreshCw } from "lucide-react";
 
 type Tab = "orders" | "reservations" | "stock" | "feedback";
@@ -1079,12 +1078,24 @@ export default function CounterDashboardPage() {
                             {formatPrice(item.price_cents, item.currency)}
                           </td>
                           <td className="px-5 py-3.5 text-center">
-                            <Switch
-                              checked={item.is_available}
-                              onCheckedChange={(checked) => handleToggleAvailability(item.id, checked)}
-                              aria-label={`${item.name} availability`}
-                              className="h-5 w-9"
-                            />
+                            <button
+                              role="switch"
+                              aria-checked={item.is_available}
+                              aria-label={`Toggle ${item.name} availability`}
+                              onClick={() => handleToggleAvailability(item.id, !item.is_available)}
+                              className="relative inline-flex h-5 w-9 items-center p-1 rounded-full transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                              style={{
+                                backgroundColor: item.is_available ? "#3F6212" : "#D6D3D1",
+                              }}
+                            >
+                              <span
+                                className="inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform duration-150 ease-out"
+                                style={{
+                                  transform: item.is_available ? "translateX(100%)" : "translateX(0)",
+                                }}
+                                aria-hidden="true"
+                              />
+                            </button>
                           </td>
                         </tr>
                       ))}

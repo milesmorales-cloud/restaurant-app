@@ -1330,14 +1330,22 @@ export default function AdminDashboardPage() {
                             </td>
                             <td className="px-5 py-3.5 text-center">
                               <button
+                                role="switch"
+                                aria-checked={item.is_available}
+                                aria-label={`Toggle ${item.name} availability`}
                                 onClick={() => handleToggleItemAvailability(item)}
-                                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-                                  item.is_available
-                                    ? "bg-active text-active-fg hover:bg-active"
-                                    : "bg-cancelled text-cancelled-fg hover:bg-cancelled"
-                                }`}
+                                className="relative inline-flex h-5 w-9 items-center p-1 rounded-full transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                                style={{
+                                  backgroundColor: item.is_available ? "#3F6212" : "#D6D3D1",
+                                }}
                               >
-                                {item.is_available ? "In Stock" : "Sold Out"}
+                                <span
+                                  className="inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform duration-150 ease-out"
+                                  style={{
+                                    transform: item.is_available ? "translateX(100%)" : "translateX(0)",
+                                  }}
+                                  aria-hidden="true"
+                                />
                               </button>
                             </td>
                             <td className="px-5 py-3.5 text-center">
