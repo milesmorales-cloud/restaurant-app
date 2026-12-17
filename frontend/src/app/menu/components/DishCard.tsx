@@ -18,12 +18,12 @@ const DIETARY_LABELS: Record<string, string> = {
   seafood: "Seafood",
 };
 
-const DIETARY_COLORS: Record<string, string> = {
-  vegan: "bg-emerald-100 text-emerald-800",
-  vegetarian: "bg-green-100 text-green-800",
-  "gluten-free": "bg-amber-100 text-amber-800",
-  "dairy-free": "bg-blue-100 text-blue-800",
-  seafood: "bg-sky-100 text-sky-800",
+const DIETARY_CLASSES: Record<string, string> = {
+  vegan: "bg-vegan text-vegan-fg",
+  vegetarian: "bg-vegetarian text-vegetarian-fg",
+  "gluten-free": "bg-gluten-free text-gluten-free-fg",
+  "dairy-free": "bg-dairy-free text-dairy-free-fg",
+  seafood: "bg-seafood text-seafood-fg",
 };
 
 const CATEGORY_IMAGES: Record<string, string> = {
@@ -74,15 +74,15 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
       <div className="aspect-[4/3] relative overflow-hidden">
         <img
           src={imageUrl}
-          alt=""
-          className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${isUnavailable ? "opacity-50 grayscale" : ""}`}
+          alt={item.name}
+          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${isUnavailable ? "opacity-50 grayscale" : ""}`}
           loading="lazy"
         />
         {isInCart && !isUnavailable && (
           <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-4 py-1.5 shadow-md flex items-center gap-3">
             <button
               onClick={handleDecrement}
-              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink active:scale-[0.95] transition-transform duration-100"
+              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-surface-hover transition-colors text-ink active:scale-[0.95] transition-transform duration-100"
               aria-label={`Decrease quantity of ${item.name}`}
             >
               <Minus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -90,7 +90,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
             <span className="font-display tabular-nums font-medium text-ink w-8 text-center">{quantity}</span>
             <button
               onClick={handleIncrement}
-              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink active:scale-[0.95] transition-transform duration-100"
+              className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-surface-hover transition-colors text-ink active:scale-[0.95] transition-transform duration-100"
               aria-label={`Increase quantity of ${item.name}`}
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -112,7 +112,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
             {item.dietary_tags.map((tag) => (
               <span
                 key={tag}
-                className={`px-2 py-0.5 text-xs font-medium rounded-full ${DIETARY_COLORS[tag] || "bg-stone-100 text-stone-800"} ${isUnavailable ? "opacity-50" : ""}`}
+                className={`px-2 py-0.5 text-xs font-medium rounded-full ${DIETARY_CLASSES[tag] || "bg-surface-elevated text-ink-muted"} ${isUnavailable ? "opacity-50" : ""}`}
               >
                 {DIETARY_LABELS[tag] || tag}
               </span>
@@ -125,7 +125,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
               <button
                 onClick={handleDecrement}
                 disabled={isUnavailable}
-                className="flex-1 h-10 rounded-lg border border-border flex items-center justify-center hover:bg-stone-100 disabled:opacity-50 transition-colors text-ink font-medium active:scale-[0.95] transition-transform duration-100"
+                className="flex-1 h-10 rounded-lg border border-border flex items-center justify-center hover:bg-surface-hover disabled:opacity-50 transition-colors text-ink font-medium active:scale-[0.95] transition-transform duration-100"
                 aria-label={`Remove ${item.name} from order`}
               >
                 <Minus className="w-4 h-4 mr-1" aria-hidden="true" />
@@ -146,7 +146,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
               onClick={handleAdd}
               disabled={isUnavailable}
               className={`w-full h-10 rounded-lg font-medium transition-colors ${isUnavailable
-                ? "bg-stone-200 text-stone-500 cursor-not-allowed"
+                ? "bg-disabled text-disabled-fg cursor-not-allowed"
                 : "bg-accent text-white hover:bg-accent-hover active:scale-[0.98] transition-transform duration-100"}`}
               aria-label={isUnavailable ? `${item.name} is unavailable` : `Add ${item.name} to order`}
             >

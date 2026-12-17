@@ -163,7 +163,7 @@ function CheckoutContent() {
                   className={`relative flex flex-col items-center justify-center gap-2 p-4 rounded-xl border-2 min-h-[44px] transition-all text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
                     orderType === type.value
                       ? "border-accent bg-accent/5 ring-2 ring-accent/20"
-                      : "border-border bg-surface hover:border-stone-300 hover:bg-stone-50"
+                      : "border-border bg-surface hover:border-border hover:bg-surface-hover"
                   }`}
                   aria-pressed={orderType === type.value}
                 >
@@ -269,7 +269,7 @@ function CheckoutContent() {
 
           {/* Error */}
           {error && (
-            <div className="p-4 bg-rose-50 border border-rose-200 rounded-lg text-rose-800 text-sm" role="alert">
+            <div className="p-4 bg-alert border-alert-border rounded-lg text-alert-fg text-sm" role="alert">
               {error}
             </div>
           )}

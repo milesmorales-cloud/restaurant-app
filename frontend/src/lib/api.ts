@@ -37,26 +37,15 @@ export const formatEatTime = (isoString: string) => {
 };
 
 export async function fetchMenu() {
-  try {
-    const res = await fetch(`${API_BASE}/api/menu/`);
-    if (!res.ok) throw new Error("Failed to fetch menu");
-    const data = await res.json();
-    return data;
-  } catch (error) {
-    console.error("Menu fetch error:", error);
-    return { menu: [] };
-  }
+  const res = await fetch(`${API_BASE}/api/menu/`);
+  if (!res.ok) throw new Error(`Failed to fetch menu (HTTP ${res.status})`);
+  return res.json();
 }
 
 export async function fetchAvailability(date: string, partySize: number) {
-  try {
-    const res = await fetch(`${API_BASE}/api/reservations/availability?date=${date}&party_size=${partySize}`);
-    if (!res.ok) return { slots: [] };
-    return res.json();
-  } catch (error) {
-    console.error("Availability fetch error:", error);
-    return { slots: [] };
-  }
+  const res = await fetch(`${API_BASE}/api/reservations/availability?date=${date}&party_size=${partySize}`);
+  if (!res.ok) throw new Error(`Failed to fetch availability (HTTP ${res.status})`);
+  return res.json();
 }
 
 export async function createReservation(data: {

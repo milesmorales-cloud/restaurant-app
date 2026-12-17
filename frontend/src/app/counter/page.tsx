@@ -375,7 +375,11 @@ export default function CounterDashboardPage() {
                 </span>
               </div>
               <p className="text-xs text-ink-muted">
-                Operator: <span className="font-medium text-ink">{auth.username}</span> · Polling every 10s
+                Operator: <span className="font-medium text-ink">{auth.username}</span> ·{" "}
+                <span className="flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse [@media_(prefers-reduced-motion):reduce]_animate-none" aria-hidden="true" />
+                  Polling every 10s
+                </span>
               </p>
             </div>
           </div>
@@ -384,7 +388,7 @@ export default function CounterDashboardPage() {
             <button
               onClick={handleManualRefresh}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-surface-hover text-ink transition-colors disabled:opacity-50"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-accent" : "text-ink-muted"}`}
@@ -395,7 +399,7 @@ export default function CounterDashboardPage() {
 
             <button
               onClick={handleLogout}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-stone-50 transition-colors"
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors"
             >
               Sign Out
             </button>
@@ -404,56 +408,63 @@ export default function CounterDashboardPage() {
 
         {/* Navigation Tabs */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-nowrap justify-start items-center gap-6 overflow-x-auto border-b border-border/60 text-sm font-medium">
-          <button
-            onClick={() => setActiveTab("orders")}
-            className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
-              activeTab === "orders"
-                ? "border-accent text-accent font-semibold"
-                : "border-transparent text-ink-muted hover:text-ink"
-            }`}
-          >
-            <span>Live Queue &amp; Kitchen</span>
-            <span
-              className={`text-xs px-2 py-0.5 rounded-full ${
-                pendingOrders.length > 0
-                  ? "bg-accent text-white font-bold"
-                  : "bg-stone-200 text-ink"
-              }`}
-            >
-              {pendingOrders.length + kitchenOrders.length}
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("feedback")}
-            className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${              activeTab === "feedback"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
-          >
-            <span>Client Feedback</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-200 text-ink">
-              {feedbackList.filter(f => !f.acknowledged_at).length}
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("stock")}
-            className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${              activeTab === "stock"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
-          >
-            <span>Menu Stock</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-200 text-ink">              {menuItems.length}
-            </span>
-          </button>
+           <button
+             onClick={() => setActiveTab("orders")}
+             className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
+               activeTab === "orders"
+                 ? "border-accent text-accent font-semibold"
+                 : "border-transparent text-ink-muted hover:text-ink"
+             }`}
+           >
+             <span>Live Queue &amp; Kitchen</span>
+             <span
+               className={`text-xs px-2 py-0.5 rounded-full ${
+                 pendingOrders.length > 0
+                   ? "bg-accent text-white font-bold"
+                   : "bg-surface-elevated text-ink"
+               }`}
+               aria-label={`${pendingOrders.length + kitchenOrders.length} ${pendingOrders.length + kitchenOrders.length === 1 ? "active order" : "active orders"}`}
+             >
+               {pendingOrders.length + kitchenOrders.length}
+             </span>
+           </button>
+           <button
+             onClick={() => setActiveTab("feedback")}
+             className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${              activeTab === "feedback"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
+           >
+             <span>Client Feedback</span>
+             <span className="text-xs px-2 py-0.5 rounded-full bg-surface-elevated text-ink"
+               aria-label={`${feedbackList.filter(f => !f.acknowledged_at).length} ${feedbackList.filter(f => !f.acknowledged_at).length === 1 ? "unread feedback item" : "unread feedback items"}`}
+             >
+               {feedbackList.filter(f => !f.acknowledged_at).length}
+             </span>
+           </button>
+           <button
+             onClick={() => setActiveTab("stock")}
+             className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${              activeTab === "stock"                ? "border-accent text-accent font-semibold"                : "border-transparent text-ink-muted hover:text-ink"            }`}
+           >
+             <span>Menu Stock</span>
+             <span className="text-xs px-2 py-0.5 rounded-full bg-surface-elevated text-ink"
+               aria-label={`${menuItems.length} ${menuItems.length === 1 ? "menu item" : "menu items"}`}
+             >              {menuItems.length}
+             </span>
+           </button>
 
-          <button
-            onClick={() => setActiveTab("reservations")}
-            className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
-              activeTab === "reservations"
-                ? "border-accent text-accent font-semibold"
-                : "border-transparent text-ink-muted hover:text-ink"
-            }`}
-          >
-            <span>Today&apos;s Reservations</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-200 text-ink">
-              {reservations.length}
-            </span>
-          </button>
+           <button
+             onClick={() => setActiveTab("reservations")}
+             className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
+               activeTab === "reservations"
+                 ? "border-accent text-accent font-semibold"
+                 : "border-transparent text-ink-muted hover:text-ink"
+             }`}
+           >
+             <span>Today&apos;s Reservations</span>
+             <span className="text-xs px-2 py-0.5 rounded-full bg-surface-elevated text-ink"
+               aria-label={`${reservations.length} ${reservations.length === 1 ? "reservation" : "reservations"}`}
+             >
+               {reservations.length}
+             </span>
+           </button>
         </div>
       </div>
 
@@ -463,12 +474,12 @@ export default function CounterDashboardPage() {
         {error && (
           <div
             role="alert"
-            className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex justify-between items-center"
+            className="mb-6 p-4 rounded-xl bg-alert border-alert-border text-sm text-alert-fg flex justify-between items-center"
           >
             <span>{error}</span>
             <button
               onClick={() => setError(null)}
-              className="text-red-500 hover:text-red-700 font-bold ml-4"
+              className="text-alert-fg font-bold ml-4"
             >
               ×
             </button>
@@ -478,12 +489,12 @@ export default function CounterDashboardPage() {
         {successMessage && (
           <div
             role="status"
-            className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex justify-between items-center"
+            className="mb-6 p-4 rounded-xl bg-success border-success-border text-sm text-success-fg flex justify-between items-center"
           >
             <span>{successMessage}</span>
             <button
               onClick={() => setSuccessMessage(null)}
-              className="text-emerald-500 hover:text-emerald-700 font-bold ml-4"
+              className="text-success-fg font-bold ml-4"
             >
               ×
             </button>
@@ -504,7 +515,7 @@ export default function CounterDashboardPage() {
                   <h2 className="font-display font-semibold text-lg text-ink">
                     Incoming Orders
                   </h2>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-pending text-pending-fg">
                     {pendingOrders.length} pending
                   </span>
                 </div>
@@ -536,10 +547,10 @@ export default function CounterDashboardPage() {
                             <span
                               className={`text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md ${
                                 order.order_type === "delivery"
-                                  ? "bg-blue-100 text-blue-800"
+                                  ? "bg-confirmed text-confirmed-fg"
                                   : order.order_type === "reservation_preorder"
-                                  ? "bg-purple-100 text-purple-800"
-                                  : "bg-amber-100 text-amber-800"
+                                  ? "bg-preorder text-preorder-fg"
+                                  : "bg-pending text-pending-fg"
                               }`}
                             >
                               {order.order_type === "reservation_preorder"
@@ -567,7 +578,7 @@ export default function CounterDashboardPage() {
 
                       {/* Order Details: Address or Reservation */}
                       {order.delivery_address && (
-                        <div className="mb-3 p-2 bg-stone-50 rounded-lg text-xs text-ink-muted flex items-start gap-1.5 border border-border/50">
+                        <div className="mb-3 p-2 bg-surface-elevated rounded-lg text-xs text-ink-muted flex items-start gap-1.5 border border-border/50">
                           <span className="font-semibold text-ink">Delivery to:</span>
                           <span className="text-ink">{order.delivery_address}</span>
                         </div>
@@ -619,7 +630,7 @@ export default function CounterDashboardPage() {
                               className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition-all ${
                                 currentEta === mins && !customEtas[order.id]
                                   ? "bg-accent text-white border-accent shadow-xs"
-                                  : "bg-white border-border text-ink hover:bg-stone-50"
+                                  : "bg-white border-border text-ink hover:bg-surface-hover"
                               }`}
                             >
                               {mins}m
@@ -682,13 +693,13 @@ export default function CounterDashboardPage() {
                   <h2 className="font-display font-semibold text-lg text-ink">
                     Kitchen Queue
                   </h2>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-active text-active-fg">
                     {kitchenOrders.length} active
                   </span>
                 </div>
 
                 {/* Sub-status filter buttons */}
-                <div className="flex items-center gap-1 text-xs bg-stone-100 p-1 rounded-lg border border-border/60">
+                <div className="flex items-center gap-1 text-xs bg-surface-elevated p-1 rounded-lg border border-border/60">
                   {(["all", "confirmed", "preparing", "ready"] as KitchenFilter[]).map((tab) => (
                     <button
                       key={tab}
@@ -731,7 +742,7 @@ export default function CounterDashboardPage() {
                                 #{order.id}
                               </span>
                               {order.receipt_number && (
-                                <span className="text-xs font-mono font-semibold px-2 py-0.5 bg-stone-100 border border-stone-300 rounded text-ink">
+                                <span className="text-xs font-mono font-semibold px-2 py-0.5 bg-surface-elevated border border-border rounded text-ink">
                                   {order.receipt_number}
                                 </span>
                               )}
@@ -739,10 +750,10 @@ export default function CounterDashboardPage() {
                               <span
                                 className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
                                   order.status === "confirmed"
-                                    ? "bg-amber-100 text-amber-800"
+                                    ? "bg-pending text-pending-fg"
                                     : order.status === "preparing"
-                                    ? "bg-blue-100 text-blue-800"
-                                    : "bg-emerald-100 text-emerald-800"
+                                    ? "bg-confirmed text-confirmed-fg"
+                                    : "bg-active text-active-fg"
                                 }`}
                               >
                                 {order.status === "confirmed"
@@ -900,7 +911,7 @@ export default function CounterDashboardPage() {
                       {/* Reservation Header */}
                       <div className="flex items-start justify-between gap-2 mb-3">
                         <div>
-                          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-stone-100 text-ink border border-stone-300">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-surface-elevated text-ink border border-border">
                             Table {res.table_number}
                           </span>
                           <h3 className="font-display font-semibold text-base text-ink mt-2">
@@ -912,7 +923,7 @@ export default function CounterDashboardPage() {
                         </div>
 
                         <div className="text-right">
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 capitalize">
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-active text-active-fg capitalize">
                             {res.status}
                           </span>
                           <div className="text-xs text-ink-muted mt-1.5 tabular-nums">
@@ -922,7 +933,7 @@ export default function CounterDashboardPage() {
                       </div>
 
                       {/* Time slot */}
-                      <div className="mb-3 p-2.5 bg-stone-50 rounded-lg text-xs border border-border/60">
+                      <div className="mb-3 p-2.5 bg-surface-elevated rounded-lg text-xs border border-border/60">
                         <div className="text-ink-muted mb-0.5 font-medium">Seating Window (EAT):</div>
                         <div className="font-semibold text-ink tabular-nums">
                           {formatEatTime(res.reservation_start)} – {formatEatTime(res.reservation_end)}
@@ -940,14 +951,14 @@ export default function CounterDashboardPage() {
                         <div className="mt-4 pt-3 border-t border-border">
                           <div className="text-[11px] font-semibold text-accent uppercase tracking-wider mb-2 flex items-center justify-between">
                             <span>Kitchen Pre-order</span>
-                            <span className="text-stone-500 font-normal">
+                            <span className="text-ink-muted font-normal">
                               Order #{res.preorders[0].id}
                             </span>
                           </div>
                           {res.preorders.map((po) => (
                             <div key={po.id} className="space-y-1 text-xs">
                               <div className="flex items-center gap-2 mb-1.5">
-                                <span className="font-semibold uppercase text-[10px] px-1.5 py-0.2 bg-stone-200 rounded">
+                                <span className="font-semibold uppercase text-[10px] px-1.5 py-0.2 bg-surface-elevated rounded">
                                   {po.status}
                                 </span>
                                 {po.receipt_number && (
@@ -1021,7 +1032,7 @@ export default function CounterDashboardPage() {
                 <button
                   onClick={handleManualRefresh}
                   disabled={isRefreshing || isLoadingMenu}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-surface-hover text-ink transition-colors disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`w-3.5 h-3.5 ${isRefreshing || isLoadingMenu ? "animate-spin text-accent" : "text-ink-muted"}`}
@@ -1046,6 +1057,7 @@ export default function CounterDashboardPage() {
               <div className="bg-surface-elevated border border-border rounded-xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
+                    <caption className="sr-only">Menu stock availability: {menuItems.length} items with name, category, price, and availability status</caption>
                     <thead className="bg-surface text-xs font-semibold uppercase text-ink-muted">
                       <tr>
                         <th className="px-5 py-3">Dish</th>
@@ -1056,7 +1068,7 @@ export default function CounterDashboardPage() {
                     </thead>
                     <tbody className="divide-y divide-border">
                       {menuItems.map((item) => (
-                        <tr key={item.id} className="hover:bg-stone-50/70 transition-colors">
+                        <tr key={item.id} className="hover:bg-surface-hover/70 transition-colors">
                           <td className="px-5 py-3.5">
                             <p className="font-semibold text-ink">{item.name}</p>
                           </td>
@@ -1091,6 +1103,7 @@ export default function CounterDashboardPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="void-modal-title"
+          aria-describedby="void-reason-input"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
         >
           <div className="w-full max-w-md bg-surface-elevated rounded-2xl border border-border shadow-xl p-6">
@@ -1124,7 +1137,7 @@ export default function CounterDashboardPage() {
                 type="button"
                 disabled={isVoiding}
                 onClick={() => setVoidModalOrder(null)}
-                className="px-4 py-2 text-xs font-medium rounded-lg border border-border text-ink hover:bg-stone-100 transition-colors"
+                className="px-4 py-2 text-xs font-medium rounded-lg border border-border text-ink hover:bg-surface-hover transition-colors"
               >
                 Cancel
               </button>

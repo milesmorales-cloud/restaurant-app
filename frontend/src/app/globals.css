@@ -12,6 +12,29 @@
   --color-available-bg: #ECFCCB;
   --color-unavailable: #C2410C;
 
+  /* Semantic status / badge tokens (light bg + dark fg) */
+  --color-pending: #FEF3C7;            --color-pending-fg: #92400E;
+  --color-active: #DCFCE7;             --color-active-fg: #166534;
+  --color-confirmed: #DBEAFE;          --color-confirmed-fg: #1E40AF;
+  --color-preorder: #F3E8FF;           --color-preorder-fg: #5B21B6;
+  --color-completed: #F3F4F6;          --color-completed-fg: #374151;
+  --color-cancelled: #FEE2E2;          --color-cancelled-fg: #991B1B;
+
+  /* Dietary badge tokens */
+  --color-vegan: #DCFCE7;              --color-vegan-fg: #166534;
+  --color-vegetarian: #DCFCE7;         --color-vegetarian-fg: #166534;
+  --color-gluten-free: #FEF3C7;        --color-gluten-free-fg: #92400E;
+  --color-dairy-free: #DBEAFE;         --color-dairy-free-fg: #1E40AF;
+  --color-seafood: #E0F2FE;            --color-seafood-fg: #075985;
+
+  /* Disabled / interactive states */
+  --color-disabled: #F5F3F0;           --color-disabled-fg: #9C8978;
+  --color-surface-hover: #F5F5F0;
+
+  /* Alert / success banners */
+  --color-alert: #FFF1F2;              --color-alert-border: #FCA5A5;   --color-alert-fg: #991B1B;
+  --color-success: #F0FDF4;            --color-success-border: #BBF7D0; --color-success-fg: #166534;
+
   /* Animation tokens */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -32,6 +55,37 @@
   --color-available: var(--color-available);
   --color-available-bg: var(--color-available-bg);
   --color-unavailable: var(--color-unavailable);
+  --color-pending: var(--color-pending);
+  --color-pending-fg: var(--color-pending-fg);
+  --color-active: var(--color-active);
+  --color-active-fg: var(--color-active-fg);
+  --color-confirmed: var(--color-confirmed);
+  --color-confirmed-fg: var(--color-confirmed-fg);
+  --color-preorder: var(--color-preorder);
+  --color-preorder-fg: var(--color-preorder-fg);
+  --color-completed: var(--color-completed);
+  --color-completed-fg: var(--color-completed-fg);
+  --color-cancelled: var(--color-cancelled);
+  --color-cancelled-fg: var(--color-cancelled-fg);
+  --color-vegan: var(--color-vegan);
+  --color-vegan-fg: var(--color-vegan-fg);
+  --color-vegetarian: var(--color-vegetarian);
+  --color-vegetarian-fg: var(--color-vegetarian-fg);
+  --color-gluten-free: var(--color-gluten-free);
+  --color-gluten-free-fg: var(--color-gluten-free-fg);
+  --color-dairy-free: var(--color-dairy-free);
+  --color-dairy-free-fg: var(--color-dairy-free-fg);
+  --color-seafood: var(--color-seafood);
+  --color-seafood-fg: var(--color-seafood-fg);
+  --color-disabled: var(--color-disabled);
+  --color-disabled-fg: var(--color-disabled-fg);
+  --color-surface-hover: var(--color-surface-hover);
+  --color-alert: var(--color-alert);
+  --color-alert-border: var(--color-alert-border);
+  --color-alert-fg: var(--color-alert-fg);
+  --color-success: var(--color-success);
+  --color-success-border: var(--color-success-border);
+  --color-success-fg: var(--color-success-fg);
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
 }
@@ -60,7 +114,7 @@
   }
 }
 
-/* Reduced motion - gentler variants, not zero */
+/* Reduced motion - disable decorative animations, keep essential comprehension transitions */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -71,13 +125,30 @@
     scroll-behavior: auto !important;
   }
 
-  /* Keep essential comprehension transitions */
+  /* Keep essential opacity transitions for comprehension */
   .cart-drawer-panel,
-  .cart-drawer-backdrop {
-    animation: none !important;
+  .cart-drawer-backdrop,
+  [role="dialog"],
+  [role="alert"],
+  [role="status"],
+  .focus-visible-ring {
+    animation-duration: var(--duration-fast) !important;
+    transition-duration: var(--duration-fast) !important;
   }
 
-  /* Ensure cart drawer still appears instantly without motion */
+  /* Disable decorative transforms */
+  .hover\:scale-105,
+  .hover\:-translate-y-1,
+  .group-hover\:scale-105,
+  .group-hover\:translate-x-1,
+  .animate-pulse,
+  .animate-spin,
+  .animate-bounce {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  /* Ensure cart drawer still appears instantly without transform motion */
   .cart-drawer-panel {
     transform: none !important;
     opacity: 1 !important;

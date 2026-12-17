@@ -71,6 +71,12 @@ export function TimeSlotsStep({ date, partySize, selectedSlot, onSelectSlot, onN
       {error && (
         <div className="p-4 bg-accent/10 border border-accent/20 rounded-lg text-accent text-sm" role="alert">
           {error}
+          <button
+            onClick={loadSlots}
+            className="mt-2 inline-flex items-center gap-1 text-xs font-medium underline underline-offset-4 hover:text-accent-hover"
+          >
+            Retry
+          </button>
         </div>
       )}
 

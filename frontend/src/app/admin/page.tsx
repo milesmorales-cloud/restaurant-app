@@ -526,7 +526,7 @@ export default function AdminDashboardPage() {
 
   if (!mounted || !auth || auth.role !== "admin" || (isLoading && !financeSummary)) {
     return (
-      <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center">
+      <div className="min-h-screen bg-surface-elevated flex items-center justify-center">
         <div className="text-center p-8">
           <div className="w-8 h-8 border-2 border-stone-800 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-sm text-stone-600">Loading administrative dashboard...</p>
@@ -547,7 +547,7 @@ export default function AdminDashboardPage() {
   });
 
   return (
-    <div className="min-h-screen w-full max-w-7xl mx-auto px-4 sm:px-6 overflow-x-hidden bg-[#FAF8F5] text-ink antialiased">
+    <div className="min-h-screen w-full max-w-7xl mx-auto px-4 sm:px-6 overflow-x-hidden bg-surface-elevated text-ink antialiased">
       {/* Top Navigation Bar */}
       <header className="bg-white border-b border-border sticky top-0 z-30 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -560,12 +560,16 @@ export default function AdminDashboardPage() {
                 <h1 className="font-serif font-bold text-lg text-ink leading-none">
                   Admin Controller
                 </h1>
-                <span className="px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase rounded-full bg-amber-100 text-amber-900">
+                <span className="px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase rounded-full bg-pending text-pending-fg">
                   Manager Tier
                 </span>
               </div>
               <p className="text-xs text-ink-muted">
-                Executive: <span className="font-medium text-ink">{auth.username}</span> · Polling every 10s
+                Executive: <span className="font-medium text-ink">{auth.username}</span> ·{" "}
+                <span className="flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse [@media_(prefers-reduced-motion):reduce]_animate-none" aria-hidden="true" />
+                  Polling every 10s
+                </span>
               </p>
             </div>
           </div>
@@ -574,7 +578,7 @@ export default function AdminDashboardPage() {
             <button
               onClick={() => loadData()}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50 shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-surface-hover text-ink transition-colors disabled:opacity-50 shadow-xs"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-accent" : "text-ink-muted"}`}
@@ -585,14 +589,14 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => router.push("/counter")}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors shadow-xs"
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-surface-hover text-ink transition-colors shadow-xs"
             >
               Counter View
             </button>
 
             <button
               onClick={handleLogout}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-stone-50 transition-colors shadow-xs"
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors shadow-xs"
             >
               Sign Out
             </button>
@@ -613,37 +617,41 @@ export default function AdminDashboardPage() {
             <span>Daily P&amp;L &amp; Expenses</span>
           </button>
 
-          <button
-            onClick={() => setActiveTab("receipts")}
-            className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
-              activeTab === "receipts"
-                ? "border-accent text-accent font-semibold"
-                : "border-transparent text-ink-muted hover:text-ink"
-            }`}
-          >
-            <Receipt className="w-4 h-4" aria-hidden="true" />
-            <span>Live Receipts &amp; Audit Trail</span>
-            {receipts.length > 0 && (
-              <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
-                {receipts.length}
-              </span>
-            )}
-          </button>
+           <button
+             onClick={() => setActiveTab("receipts")}
+             className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
+               activeTab === "receipts"
+                 ? "border-accent text-accent font-semibold"
+                 : "border-transparent text-ink-muted hover:text-ink"
+             }`}
+           >
+             <Receipt className="w-4 h-4" aria-hidden="true" />
+             <span>Live Receipts &amp; Audit Trail</span>
+             {receipts.length > 0 && (
+               <span className="text-xs px-2 py-0.5 rounded-full bg-surface-elevated text-ink-muted"
+                 aria-label={`${receipts.length} ${receipts.length === 1 ? "receipt" : "receipts"}`}
+               >
+                 {receipts.length}
+               </span>
+             )}
+           </button>
 
-          <button
-            onClick={() => setActiveTab("menu")}
-            className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
-              activeTab === "menu"
-                ? "border-accent text-accent font-semibold"
-                : "border-transparent text-ink-muted hover:text-ink"
-            }`}
-          >
-            <LayoutGrid className="w-4 h-4" aria-hidden="true" />
-            <span>Menu &amp; Pricing Controller</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
-              {menuItems.length}
-            </span>
-          </button>
+           <button
+             onClick={() => setActiveTab("menu")}
+             className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
+               activeTab === "menu"
+                 ? "border-accent text-accent font-semibold"
+                 : "border-transparent text-ink-muted hover:text-ink"
+             }`}
+           >
+             <LayoutGrid className="w-4 h-4" aria-hidden="true" />
+             <span>Menu &amp; Pricing Controller</span>
+             <span className="text-xs px-2 py-0.5 rounded-full bg-surface-elevated text-ink-muted"
+               aria-label={`${menuItems.length} ${menuItems.length === 1 ? "menu item" : "menu items"}`}
+             >
+               {menuItems.length}
+             </span>
+           </button>
         </div>
       </header>
 
@@ -651,24 +659,24 @@ export default function AdminDashboardPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {/* Alerts */}
         {error && (
-          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between shadow-xs">
+          <div className="p-4 rounded-xl bg-alert border-alert-border text-alert-fg text-sm flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" aria-hidden="true" />
+              <AlertCircle className="w-5 h-5 text-alert-fg shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
-            <button onClick={() => setError(null)} className="text-rose-500 hover:text-rose-700 font-bold ml-4">
+            <button onClick={() => setError(null)} className="text-alert-fg font-bold ml-4">
               &times;
             </button>
           </div>
         )}
 
         {successMessage && (
-          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between shadow-xs">
+          <div className="p-4 rounded-xl bg-success border-success-border text-success-fg text-sm flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2">
               <Check className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
               <span>{successMessage}</span>
             </div>
-            <button onClick={() => setSuccessMessage(null)} className="text-emerald-500 hover:text-emerald-700 font-bold ml-4">
+            <button onClick={() => setSuccessMessage(null)} className="text-success-fg font-bold ml-4">
               &times;
             </button>
           </div>
@@ -686,12 +694,12 @@ export default function AdminDashboardPage() {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="px-3 py-1.5 text-sm font-medium border border-border rounded-lg bg-[#FAF8F5] text-ink focus:outline-hidden focus:ring-2 focus:ring-accent"
+                className="px-3 py-1.5 text-sm font-medium border border-border rounded-lg bg-surface-elevated text-ink focus:outline-hidden focus:ring-2 focus:ring-accent"
               />
               <button
                 type="button"
                 onClick={() => setSelectedDate(getTodayEat())}
-                className="px-2.5 py-1 text-xs font-medium rounded-md bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors"
+                className="px-2.5 py-1 text-xs font-medium rounded-md bg-surface-elevated text-ink-muted hover:bg-surface-hover transition-colors"
               >
                 Today
               </button>
@@ -719,7 +727,7 @@ export default function AdminDashboardPage() {
                 </p>
                 <div className="mt-2 flex items-center justify-between text-xs text-ink-muted">
                   <span>{financeSummary?.receipt_count || 0} confirmed orders</span>
-                  <span className="text-emerald-700 font-medium">Billed</span>
+                  <span className="text-success-fg font-medium">Billed</span>
                 </div>
               </div>
 
@@ -751,7 +759,7 @@ export default function AdminDashboardPage() {
                 </p>
                 <div className="mt-2 flex items-center justify-between text-xs text-ink-muted">
                   <span>{expenses.length} expense logs</span>
-                  <span className="text-rose-700 font-medium">Overhead</span>
+                  <span className="text-alert-fg font-medium">Overhead</span>
                 </div>
               </div>
 
@@ -759,8 +767,8 @@ export default function AdminDashboardPage() {
               <div
                 className={`p-5 rounded-2xl border shadow-xs ${
                   (financeSummary?.net_profit_cents || 0) >= 0
-                    ? "bg-emerald-50/60 border-emerald-200"
-                    : "bg-rose-50/60 border-rose-200"
+                    ? "bg-success/60 border-success-border"
+                    : "bg-alert/60 border-alert-border"
                 }`}
               >
                 <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
@@ -768,7 +776,7 @@ export default function AdminDashboardPage() {
                 </p>
                 <p
                   className={`text-2xl font-bold tabular-nums tracking-tight ${
-                    (financeSummary?.net_profit_cents || 0) >= 0 ? "text-emerald-800" : "text-rose-800"
+                    (financeSummary?.net_profit_cents || 0) >= 0 ? "text-success-fg" : "text-alert-fg"
                   }`}
                 >
                   {formatPrice(financeSummary?.net_profit_cents || 0, "TZS")}
@@ -782,7 +790,7 @@ export default function AdminDashboardPage() {
                   </span>
                   <span
                     className={`font-semibold ${
-                      (financeSummary?.net_profit_cents || 0) >= 0 ? "text-emerald-700" : "text-rose-700"
+                      (financeSummary?.net_profit_cents || 0) >= 0 ? "text-success-fg" : "text-alert-fg"
                     }`}
                   >
                     {(financeSummary?.net_profit_cents || 0) >= 0 ? "Profitable" : "Deficit"}
@@ -793,7 +801,7 @@ export default function AdminDashboardPage() {
 
             {/* Voided Orders Callout Banner */}
             {financeSummary && financeSummary.voided_count > 0 && (
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center justify-between text-sm shadow-xs">
+              <div className="p-4 rounded-xl bg-alert border-alert-border text-alert-fg flex items-center justify-between text-sm shadow-xs">
                 <div className="flex items-center gap-3">
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-600 animate-pulse" />
                   <span>
@@ -831,7 +839,7 @@ export default function AdminDashboardPage() {
                     <select
                       value={newExpenseCategory}
                       onChange={(e) => setNewExpenseCategory(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                      className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                     >
                       {EXPENSE_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
@@ -857,7 +865,7 @@ export default function AdminDashboardPage() {
                         placeholder="50,000"
                         value={newExpenseAmount}
                         onChange={(e) => setNewExpenseAmount(e.target.value)}
-                        className="w-full pl-12 pr-3 py-2 text-sm font-semibold tabular-nums border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                        className="w-full pl-12 pr-3 py-2 text-sm font-semibold tabular-nums border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                       />
                     </div>
                   </div>
@@ -871,7 +879,7 @@ export default function AdminDashboardPage() {
                       placeholder="e.g. Kariakoo market fresh fish supply"
                       value={newExpenseDesc}
                       onChange={(e) => setNewExpenseDesc(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                      className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                     />
                   </div>
 
@@ -899,7 +907,7 @@ export default function AdminDashboardPage() {
                       </span>
                     </p>
                   </div>
-                  <span className="text-xs px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 font-medium">
+                  <span className="text-xs px-2.5 py-1 rounded-full bg-surface-elevated text-ink-muted font-medium">
                     {expenses.length} items
                   </span>
                 </div>
@@ -911,7 +919,8 @@ export default function AdminDashboardPage() {
                 ) : (
                   <div className="divide-y divide-border overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="bg-[#FAF8F5] text-xs font-semibold uppercase text-ink-muted">
+                      <caption className="sr-only">Daily expenses: {expenses.length} items with category, description, recorded by, amount, and action</caption>
+                      <thead className="bg-surface-elevated text-xs font-semibold uppercase text-ink-muted">
                         <tr>
                           <th className="px-5 py-3">Category</th>
                           <th className="px-5 py-3">Description</th>
@@ -922,9 +931,9 @@ export default function AdminDashboardPage() {
                       </thead>
                       <tbody className="divide-y divide-border">
                         {expenses.map((exp) => (
-                          <tr key={exp.id} className="hover:bg-stone-50/70 transition-colors">
+                          <tr key={exp.id} className="hover:bg-surface-hover/70 transition-colors">
                             <td className="px-5 py-3 font-medium text-ink">
-                              <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-800">
+                              <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-elevated text-ink">
                                 {exp.category}
                               </span>
                             </td>
@@ -940,7 +949,7 @@ export default function AdminDashboardPage() {
                             <td className="px-5 py-3 text-center">
                               <button
                                 onClick={() => handleDeleteExpense(exp.id)}
-                                className="text-xs text-rose-600 hover:text-rose-800 font-medium px-2 py-1 rounded-md hover:bg-rose-50 transition-colors"
+                                className="text-xs text-alert-fg hover:bg-alert font-medium px-2 py-1 rounded-md transition-colors"
                               >
                                 Delete
                               </button>
@@ -973,10 +982,10 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                  <span className="text-xs px-2.5 py-1 rounded-full bg-success border-success-border text-success-fg font-medium">
                     {receipts.filter((r) => r.order_status !== "cancelled").length} Active
                   </span>
-                  <span className="text-xs px-2.5 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200 font-medium">
+                  <span className="text-xs px-2.5 py-1 rounded-full bg-alert border-alert-border text-alert-fg font-medium">
                     {receipts.filter((r) => r.order_status === "cancelled").length} Voided
                   </span>
                 </div>
@@ -989,7 +998,8 @@ export default function AdminDashboardPage() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#FAF8F5] text-xs font-semibold uppercase text-ink-muted">
+                    <caption className="sr-only">Live receipts: {receipts.length} receipts with receipt number, order status, confirmed by, revenue, COGS, gross profit, and issued time</caption>
+                    <thead className="bg-surface-elevated text-xs font-semibold uppercase text-ink-muted">
                       <tr>
                         <th className="px-5 py-3">Receipt Number</th>
                         <th className="px-5 py-3">Order Status</th>
@@ -1008,11 +1018,11 @@ export default function AdminDashboardPage() {
                           <tr
                             key={rcp.id}
                             className={`transition-colors ${
-                              isVoided ? "bg-rose-50/40 text-stone-500" : "hover:bg-stone-50/70 text-ink"
+                              isVoided ? "bg-alert/40 text-ink-muted" : "hover:bg-surface-hover/70 text-ink"
                             }`}
                           >
                             <td className="px-5 py-3 font-mono font-semibold text-xs">
-                              <span className={isVoided ? "line-through text-rose-700" : "text-ink"}>
+                              <span className={isVoided ? "line-through text-alert-fg" : "text-ink"}>
                                 {rcp.receipt_number}
                               </span>
                               <span className="block text-[10px] text-ink-muted font-sans font-normal">
@@ -1022,7 +1032,7 @@ export default function AdminDashboardPage() {
                             <td className="px-5 py-3">
                               {isVoided ? (
                                 <div>
-                                  <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">
+                                  <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cancelled text-cancelled-fg">
                                     VOIDED / CANCELLED
                                   </span>
                                   {rcp.void_reason && (
@@ -1032,7 +1042,7 @@ export default function AdminDashboardPage() {
                                   )}
                                 </div>
                               ) : (
-                                <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                                <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-active text-active-fg">
                                   {rcp.order_status.toUpperCase()}
                                 </span>
                               )}
@@ -1048,7 +1058,7 @@ export default function AdminDashboardPage() {
                             </td>
                             <td
                               className={`px-5 py-3 text-right font-medium tabular-nums ${
-                                isVoided ? "text-stone-400" : "text-emerald-700"
+                                isVoided ? "text-stone-400" : "text-success-fg"
                               }`}
                             >
                               {formatPrice(profit, "TZS")}
@@ -1076,7 +1086,7 @@ export default function AdminDashboardPage() {
                     Immutable log of all operational events: order voidings, pricing alterations, status transitions.
                   </p>
                 </div>
-                <span className="text-xs px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 font-medium">
+                <span className="text-xs px-2.5 py-1 rounded-full bg-surface-elevated text-ink-muted font-medium">
                   Last 50 actions
                 </span>
               </div>
@@ -1095,10 +1105,10 @@ export default function AdminDashboardPage() {
                         key={log.id}
                         className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm transition-colors ${
                           isVoid
-                            ? "bg-rose-50/50 border-l-4 border-l-rose-500"
+                            ? "bg-alert/50 border-l-4 border-l-alert-border"
                             : isPrice
                             ? "bg-amber-50/40 border-l-4 border-l-amber-500"
-                            : "hover:bg-stone-50/60"
+                            : "hover:bg-surface-hover/60"
                         }`}
                       >
                         <div className="space-y-1">
@@ -1109,7 +1119,7 @@ export default function AdminDashboardPage() {
                                   ? "bg-rose-200 text-rose-900"
                                   : isPrice
                                   ? "bg-amber-200 text-amber-900"
-                                  : "bg-stone-200 text-stone-800"
+                                  : "bg-surface-elevated text-ink"
                               }`}
                             >
                               {log.action}
@@ -1151,13 +1161,13 @@ export default function AdminDashboardPage() {
                   placeholder="Search dishes or categories..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="px-3.5 py-2 text-sm border border-border rounded-xl bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent w-64"
+                  className="px-3.5 py-2 text-sm border border-border rounded-xl bg-surface-elevated text-ink focus:ring-2 focus:ring-accent w-64"
                 />
 
                 <select
                   value={selectedCategoryFilter}
                   onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                  className="px-3 py-2 text-sm border border-border rounded-xl bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                  className="px-3 py-2 text-sm border border-border rounded-xl bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                 >
                   <option value="all">All Categories</option>
                   {categories.map((c) => (
@@ -1171,7 +1181,7 @@ export default function AdminDashboardPage() {
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setShowCategoryModal(true)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl border border-border bg-white hover:bg-stone-50 text-ink transition-colors shadow-xs"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl border border-border bg-white hover:bg-surface-hover text-ink transition-colors shadow-xs"
                 >
                   + Add Category
                 </button>
@@ -1196,7 +1206,7 @@ export default function AdminDashboardPage() {
                     className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors ${
                       cat.is_active
                         ? "bg-white border-border text-ink"
-                        : "bg-stone-100 border-dashed border-stone-300 text-stone-500"
+                        : "bg-surface-elevated border-dashed border-border text-ink-muted"
                     }`}
                   >
                     <span>{cat.name}</span>
@@ -1205,8 +1215,8 @@ export default function AdminDashboardPage() {
                       title={cat.is_active ? "Deactivate category" : "Activate category"}
                       className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold transition-colors ${
                         cat.is_active
-                          ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                          : "bg-stone-200 text-stone-700 hover:bg-stone-300"
+                          ? "bg-active text-active-fg hover:bg-active"
+                          : "bg-surface-elevated text-ink-muted hover:bg-surface-hover"
                       }`}
                     >
                       {cat.is_active ? "Active" : "Hidden"}
@@ -1215,7 +1225,7 @@ export default function AdminDashboardPage() {
                       onClick={() => handleDeleteCategory(cat.id)}
                       disabled={deleteCategoryId === cat.id}
                       title="Delete category"
-                      className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                      className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold text-alert-fg hover:bg-alert transition-colors disabled:opacity-50"
                     >
                       Delete
                     </button>
@@ -1223,7 +1233,7 @@ export default function AdminDashboardPage() {
                 ))}
               </div>
               {deleteError && (
-                <p className="mt-2 text-xs text-rose-600 bg-rose-50 p-2 rounded-md">{deleteError}</p>
+                <p className="mt-2 text-xs text-alert-fg bg-alert p-2 rounded-md">{deleteError}</p>
               )}
             </div>
 
@@ -1236,7 +1246,7 @@ export default function AdminDashboardPage() {
                     Manage sales prices, unit COGS, dietary tags, and live inventory availability.
                   </p>
                 </div>
-                <span className="text-xs px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 font-medium">
+                <span className="text-xs px-2.5 py-1 rounded-full bg-surface-elevated text-ink-muted font-medium">
                   {filteredMenuItems.length} dishes
                 </span>
               </div>
@@ -1248,7 +1258,8 @@ export default function AdminDashboardPage() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#FAF8F5] text-xs font-semibold uppercase text-ink-muted">
+                    <caption className="sr-only">Menu dishes: {filteredMenuItems.length} dishes with name, category, price, COGS, margin, availability, and actions</caption>
+                    <thead className="bg-surface-elevated text-xs font-semibold uppercase text-ink-muted">
                       <tr>
                         <th className="px-5 py-3">Dish</th>
                         <th className="px-5 py-3">Category</th>
@@ -1260,9 +1271,9 @@ export default function AdminDashboardPage() {
                       </tr>
                     </thead>
                     {deleteError && (
-                      <thead className="bg-rose-50">
+                      <thead className="bg-alert">
                         <tr>
-                          <th colSpan={7} className="px-5 py-3 text-center text-xs text-rose-600 bg-rose-50">
+                          <th colSpan={7} className="px-5 py-3 text-center text-xs text-alert-fg bg-alert">
                             {deleteError}
                           </th>
                         </tr>
@@ -1276,7 +1287,7 @@ export default function AdminDashboardPage() {
                             )
                           : 0;
                         return (
-                          <tr key={item.id} className="hover:bg-stone-50/70 transition-colors">
+                          <tr key={item.id} className="hover:bg-surface-hover/70 transition-colors">
                             <td className="px-5 py-3.5">
                               <p className="font-semibold text-ink">{item.name}</p>
                               {item.description && (
@@ -1289,7 +1300,7 @@ export default function AdminDashboardPage() {
                                   {item.dietary_tags.map((tag) => (
                                     <span
                                       key={tag}
-                                      className="text-[10px] uppercase font-semibold px-1.5 py-0.2 rounded-sm bg-stone-100 text-stone-700"
+                                      className="text-[10px] uppercase font-semibold px-1.5 py-0.2 rounded-sm bg-surface-elevated text-ink-muted"
                                     >
                                       {tag}
                                     </span>
@@ -1310,8 +1321,8 @@ export default function AdminDashboardPage() {
                               <span
                                 className={`px-2 py-0.5 rounded-full ${
                                   marginPercent >= 50
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : "bg-amber-100 text-amber-800"
+                                    ? "bg-active text-active-fg"
+                                    : "bg-pending text-pending-fg"
                                 }`}
                               >
                                 {marginPercent}%
@@ -1322,8 +1333,8 @@ export default function AdminDashboardPage() {
                                 onClick={() => handleToggleItemAvailability(item)}
                                 className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                                   item.is_available
-                                    ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                                    : "bg-rose-100 text-rose-800 hover:bg-rose-200"
+                                    ? "bg-active text-active-fg hover:bg-active"
+                                    : "bg-cancelled text-cancelled-fg hover:bg-cancelled"
                                 }`}
                               >
                                 {item.is_available ? "In Stock" : "Sold Out"}
@@ -1333,7 +1344,7 @@ export default function AdminDashboardPage() {
                               <div className="flex items-center justify-center gap-2">
                                 <button
                                   onClick={() => openEditItemModal(item)}
-                                  className="px-3 py-1 text-xs font-semibold rounded-lg border border-border bg-white hover:bg-stone-100 text-ink transition-colors shadow-2xs"
+                                  className="px-3 py-1 text-xs font-semibold rounded-lg border border-border bg-white hover:bg-surface-hover text-ink transition-colors shadow-2xs"
                                 >
                                   Edit
                                 </button>
@@ -1341,7 +1352,7 @@ export default function AdminDashboardPage() {
                                   onClick={() => handleDeleteMenuItem(item.id)}
                                   disabled={deleteItemId === item.id}
                                   title="Delete menu item"
-                                  className="px-2 py-1 text-xs font-semibold rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                                  className="px-2 py-1 text-xs font-semibold rounded-lg text-alert-fg hover:bg-alert transition-colors disabled:opacity-50"
                                 >
                                   Delete
                                 </button>
@@ -1381,7 +1392,7 @@ export default function AdminDashboardPage() {
                   placeholder="e.g. Swahili Mains or Desserts"
                   value={newCategoryName}
                   onChange={(e) => setNewCategoryName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                 />
               </div>
 
@@ -1393,7 +1404,7 @@ export default function AdminDashboardPage() {
                   type="number"
                   value={newCategoryOrder}
                   onChange={(e) => setNewCategoryOrder(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                 />
               </div>
 
@@ -1401,7 +1412,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowCategoryModal(false)}
-                  className="px-4 py-2 text-sm font-medium rounded-xl border border-border text-ink-muted hover:bg-stone-50"
+                  className="px-4 py-2 text-sm font-medium rounded-xl border border-border text-ink-muted hover:bg-surface-hover"
                 >
                   Cancel
                 </button>
@@ -1439,7 +1450,7 @@ export default function AdminDashboardPage() {
                 <select
                   value={itemCategoryId}
                   onChange={(e) => setItemCategoryId(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1459,7 +1470,7 @@ export default function AdminDashboardPage() {
                   placeholder="e.g. Samaki wa Kupaka"
                   value={itemName}
                   onChange={(e) => setItemName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                 />
               </div>
 
@@ -1472,7 +1483,7 @@ export default function AdminDashboardPage() {
                   placeholder="Fresh grilled fish simmered in spiced coconut tamarind sauce..."
                   value={itemDescription}
                   onChange={(e) => setItemDescription(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                 />
               </div>
 
@@ -1489,7 +1500,7 @@ export default function AdminDashboardPage() {
                     placeholder="25000"
                     value={itemPrice}
                     onChange={(e) => setItemPrice(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-semibold tabular-nums border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                    className="w-full px-3 py-2 text-sm font-semibold tabular-nums border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                   />
                 </div>
 
@@ -1505,7 +1516,7 @@ export default function AdminDashboardPage() {
                     placeholder="10000"
                     value={itemCost}
                     onChange={(e) => setItemCost(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-semibold tabular-nums border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                    className="w-full px-3 py-2 text-sm font-semibold tabular-nums border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                   />
                 </div>
               </div>
@@ -1526,7 +1537,7 @@ export default function AdminDashboardPage() {
                         .filter(Boolean)
                     )
                   }
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                 />
               </div>
 
@@ -1549,18 +1560,18 @@ export default function AdminDashboardPage() {
                       type="button"
                       onClick={() => document.getElementById("menuImageUpload")?.click()}
                       disabled={uploadingImage}
-                      className="px-3 py-2 text-sm font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50 shadow-xs"
+                      className="px-3 py-2 text-sm font-medium rounded-lg border border-border bg-white hover:bg-surface-hover text-ink transition-colors disabled:opacity-50 shadow-xs"
                     >
                       {uploadingImage ? "Uploading..." : "Choose File"}
                     </button>
                     {uploadError && (
-                      <span className="text-xs text-rose-600">{uploadError}</span>
+                      <span className="text-xs text-alert-fg">{uploadError}</span>
                     )}
                   </div>
 
                   {/* Thumbnail preview */}
                   {imagePreview && (
-                    <div className="flex items-center gap-3 p-2 bg-stone-50 rounded-lg border border-stone-200">
+                    <div className="flex items-center gap-3 p-2 bg-surface-elevated rounded-lg border border-border">
                       <img
                         src={imagePreview}
                         alt="Preview"
@@ -1570,7 +1581,7 @@ export default function AdminDashboardPage() {
                         <p className="text-xs font-medium text-ink truncate">
                           {imageFile?.name || "Preview"}
                         </p>
-                        <p className="text-[11px] text-stone-500">
+                        <p className="text-[11px] text-ink-muted">
                           {imageFile ? `${(imageFile.size / 1024).toFixed(1)} KB` : ""}
                         </p>
                       </div>
@@ -1585,7 +1596,7 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={handleRemoveImage}
-                        className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border text-ink-muted hover:bg-stone-100 transition-colors"
+                        className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border text-ink-muted hover:bg-surface-hover transition-colors"
                       >
                         Remove
                       </button>
@@ -1606,10 +1617,10 @@ export default function AdminDashboardPage() {
                           setImageFile(null);
                         }
                       }}
-                      className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-[#FAF8F5] text-ink focus:ring-2 focus:ring-accent"
+                      className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-surface-elevated text-ink focus:ring-2 focus:ring-accent"
                     />
                     {itemImageUrl && imagePreview && (
-                      <p className="text-[10px] text-stone-500 mt-1">
+                      <p className="text-[10px] text-ink-muted mt-1">
                         Using uploaded image. Clear URL field to use uploaded file.
                       </p>
                     )}
@@ -1634,7 +1645,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowItemModal(false)}
-                  className="px-4 py-2 text-sm font-medium rounded-xl border border-border text-ink-muted hover:bg-stone-50"
+                  className="px-4 py-2 text-sm font-medium rounded-xl border border-border text-ink-muted hover:bg-surface-hover"
                 >
                   Cancel
                 </button>
