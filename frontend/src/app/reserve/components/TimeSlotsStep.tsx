@@ -19,6 +19,8 @@ export function TimeSlotsStep({ date, partySize, selectedSlot, onSelectSlot, onN
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const isDisabled = !selectedSlot || loading;
+
   const loadSlots = useCallback(async () => {
     if (!date) {
       setLoading(false);
@@ -134,7 +136,18 @@ export function TimeSlotsStep({ date, partySize, selectedSlot, onSelectSlot, onN
         <Button variant="glass" className="flex-1 py-4" onClick={onBack}>
           Back
         </Button>
-        <Button variant="filled" className="flex-1 py-4" onClick={onNext} disabled={!selectedSlot || loading}>
+        {/*
+          The disabled filled button must render the muted Saffron & Stone
+          disabled token instead of glisse's default light-blue fill.
+          `!bg-disabled`/`!text-disabled-fg` override glisse's higher-specificity
+          `.lg-button[data-variant=filled]:disabled` rule.
+        */}
+        <Button
+          variant="filled"
+          className={`flex-1 py-4 ${isDisabled ? "!bg-disabled !text-disabled-fg" : ""}`}
+          onClick={onNext}
+          disabled={isDisabled}
+        >
           {selectedSlot ? "Continue" : "Select a time"}
         </Button>
       </div>

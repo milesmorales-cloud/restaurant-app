@@ -48,18 +48,17 @@ def check_availability(
         party_size=query.party_size,
     )
     # Format slots for response - pick first available table per slot
+    # (compute_available_slots already filters tables by capacity >= party_size)
     formatted_slots = []
     for slot in slots:
         if slot["available_tables"]:
-            # Take the first available table with enough capacity
             table = slot["available_tables"][0]
-            if table["capacity"] >= query.party_size:
-                formatted_slots.append({
-                    "start": slot["start"],
-                    "end": slot["end"],
-                    "table_id": table["table_id"],
-                    "table_number": table["table_number"],
-                })
+            formatted_slots.append({
+                "start": slot["start"],
+                "end": slot["end"],
+                "table_id": table["table_id"],
+                "table_number": table["table_number"],
+            })
     return {"slots": formatted_slots}
 
 

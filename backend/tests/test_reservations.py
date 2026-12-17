@@ -246,3 +246,33 @@ def test_get_reservation(client, db_session):
     data = response.json()
     assert data["id"] == res_id
     assert data["customer_name"] == "Get Test"
+
+
+def test_availability_all_party_sizes_no_bookings(client, db_session):
+    # Six active tables with varying capacities; no reservations exist
+    tables = [
+        RestaurantTable(table_number="T1", capacity=2, location="indoor", is_active=True),
+        RestaurantTable(table_number="T2", capacity=2, location="patio", is_active=True),
+        RestaurantTable(table_number="T3", capacity=4, location="indoor", is_active=True),
+        RestaurantTable(table_number="T4", capacity=4, location="patio", is_active=True),
+        RestaurantTable(table_number="T5", capacity=6, location="indoor", is_active=True),
+        RestaurantTable(table_number="T6", capacity=8, location="indoor", is_active=True),
+    ]
+    db_session.add_all(tables)
+    db_session.commit()
+
+    table_capacities = {t.table_number: t.capacity for t in tables}
+
+    date_str = "2030-06-20"
+    for party_size in (2, 4, 6, 8):
+        response = client.get(
+            f"/api/reservations/availability?date={date_str}&party_size={party_size}"
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert "slots" in data
+        assert len(data["slots"]) > 0, f"Expected slots for party_size={party_size}"
+
+        # Every returned slot must assign a table large enough for the party
+        for slot in data["slots"]:
+            assert table_capacities[slot["table_number"]] >= party_size

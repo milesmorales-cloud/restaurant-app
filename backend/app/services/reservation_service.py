@@ -41,8 +41,15 @@ def compute_available_slots(
     current = datetime(target_date.year, target_date.month, target_date.day, 8, 0, 0, tzinfo=timezone.utc)  # 08:00 UTC
     end_limit = datetime(target_date.year, target_date.month, target_date.day, 18, 30, 0, tzinfo=timezone.utc)  # 18:30 UTC
 
-    # Get all tables available
-    tables = db.execute(select(RestaurantTable).where(RestaurantTable.is_active == True)).scalars().all()
+    # Get all active tables that can fit the party
+    tables = db.execute(
+        select(RestaurantTable).where(
+            and_(
+                RestaurantTable.is_active == True,
+                RestaurantTable.capacity >= party_size,
+            )
+        )
+    ).scalars().all()
 
     # Get all existing confirmed reservations for this date in UTC
     start_of_day = datetime(target_date.year, target_date.month, target_date.day, 0, 0, 0, tzinfo=timezone.utc)
