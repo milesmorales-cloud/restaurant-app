@@ -1,16 +1,15 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import type { AvailableSlot, Reservation } from "@/types/api";
+import type { AvailableSlot } from "@/types/api";
 import { PartySizeStep } from "./components/PartySizeStep";
 import { DateStep } from "./components/DateStep";
 import { TimeSlotsStep } from "./components/TimeSlotsStep";
 import { GuestDetailsStep } from "./components/GuestDetailsStep";
 import { ConfirmationStep } from "./components/ConfirmationStep";
-import { SuccessStep } from "./components/SuccessStep";
 import { Stepper } from "./components/Stepper";
 
-type Step = "party" | "date" | "time" | "details" | "confirm" | "success";
+type Step = "party" | "date" | "time" | "details" | "confirm";
 
 const STEP_CONFIG: Record<Step, { label: string; order: number }> = {
   party: { label: "Party size", order: 1 },
@@ -18,7 +17,6 @@ const STEP_CONFIG: Record<Step, { label: string; order: number }> = {
   time: { label: "Time", order: 3 },
   details: { label: "Details", order: 4 },
   confirm: { label: "Confirm", order: 5 },
-  success: { label: "Done", order: 6 },
 };
 
 export default function ReservePage() {
@@ -32,7 +30,6 @@ export default function ReservePage() {
     email: "",
     requests: "",
   });
-  const [reservation, setReservation] = useState<Reservation | null>(null);
 
   const handleFormChange = (field: keyof typeof formData, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -40,22 +37,8 @@ export default function ReservePage() {
 
   const goTo = (nextStep: Step) => setStep(nextStep);
 
-  const handleConfirm = (res: Reservation) => {
-    setReservation(res);
-    setStep("success");
-  };
-
-  const handleNewReservation = () => {
-    setStep("party");
-    setPartySize(0);
-    setDate("");
-    setSelectedSlot(null);
-    setFormData({ name: "", phone: "", email: "", requests: "" });
-    setReservation(null);
-  };
-
   const steps = useMemo(() => {
-    const stepOrder: Step[] = ["party", "date", "time", "details", "confirm", "success"];
+    const stepOrder: Step[] = ["party", "date", "time", "details", "confirm"];
     const currentIndex = stepOrder.indexOf(step);
 
     return stepOrder.map((s, index) => ({
@@ -112,19 +95,7 @@ export default function ReservePage() {
             date={date}
             slot={selectedSlot!}
             formData={formData}
-            onConfirm={handleConfirm}
             onBack={() => goTo("details")}
-          />
-        );
-      case "success":
-        return (
-          <SuccessStep
-            reservation={reservation!}
-            partySize={partySize}
-            date={date}
-            slot={selectedSlot!}
-            formData={formData}
-            onNewReservation={handleNewReservation}
           />
         );
     }

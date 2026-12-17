@@ -40,7 +40,13 @@ export interface Reservation {
   reservation_end: string;
   status: string;
   special_requests?: string;
+  decline_reason?: string | null;
+  suggested_slots?: AvailableSlot[];
   created_at: string;
+}
+
+export interface DeclineReservationRequest {
+  reason?: string;
 }
 
 // Order Types
@@ -165,6 +171,8 @@ export interface CounterReservation {
   reservation_end: string;
   status: string;
   special_requests?: string | null;
+  decline_reason?: string | null;
+  suggested_slots?: AvailableSlot[];
   preorders?: CounterOrder[];
 }
 

@@ -109,7 +109,26 @@ class ReservationOut(BaseModel):
     reservation_end: str
     status: str
     special_requests: Optional[str] = None
+    decline_reason: Optional[str] = None
+    suggested_slots: List["AvailableSlotOut"] = Field(default_factory=list)
     preorders: List[CounterOrderOut] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AvailableSlotOut(BaseModel):
+    """Available slot for suggested alternatives."""
+    start: str
+    end: str
+    table_id: int
+    table_number: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DeclineReservationRequest(BaseModel):
+    """Request to decline a reservation."""
+    reason: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

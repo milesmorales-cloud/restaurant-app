@@ -1,6 +1,7 @@
 import pytest
 from datetime import datetime, timedelta, timezone
-from app.models.restaurant import RestaurantTable, Reservation
+from app.models.restaurant import RestaurantTable, Reservation, User, AuditLog
+from app.auth import hash_password
 
 
 def test_availability_slots(client, db_session):
@@ -26,7 +27,7 @@ def test_availability_slots(client, db_session):
         assert "table_number" in slot
 
 
-def test_create_booking(client, db_session):
+def test_create_booking_starts_as_pending(client, db_session):
     # Create a table
     table = RestaurantTable(table_number="T3", capacity=4, location="indoor", is_active=True)
     db_session.add(table)
@@ -52,7 +53,8 @@ def test_create_booking(client, db_session):
     res_data = response.json()
     assert res_data["customer_name"] == "John Doe"
     assert res_data["table_id"] == table.id
-    assert res_data["status"] == "confirmed"
+    assert res_data["status"] == "pending"
+    assert "decline_reason" in res_data
 
     return res_data["id"]
 
@@ -67,7 +69,7 @@ def test_overlapping_booking_rejected_409(client, db_session):
     start = "2030-06-15T08:00:00+00:00"
     end = "2030-06-15T09:30:00+00:00"
 
-    # First booking
+    # First booking (pending)
     response = client.post(
         "/api/reservations/",
         json={
@@ -187,7 +189,7 @@ def test_cancel_booking_frees_slot(client, db_session):
     start = "2030-06-17T08:00:00+00:00"
     end = "2030-06-17T09:30:00+00:00"
 
-    # Create booking
+    # Create booking (pending)
     response = client.post(
         "/api/reservations/",
         json={
@@ -246,6 +248,9 @@ def test_get_reservation(client, db_session):
     data = response.json()
     assert data["id"] == res_id
     assert data["customer_name"] == "Get Test"
+    assert data["status"] == "pending"
+    assert "decline_reason" in data
+    assert "suggested_slots" in data
 
 
 def test_availability_all_party_sizes_no_bookings(client, db_session):
@@ -276,3 +281,296 @@ def test_availability_all_party_sizes_no_bookings(client, db_session):
         # Every returned slot must assign a table large enough for the party
         for slot in data["slots"]:
             assert table_capacities[slot["table_number"]] >= party_size
+
+
+# ==========================================
+# Counterman Approval Flow Tests
+# ==========================================
+
+
+def _create_counter_user(db_session):
+    """Helper to create a counterman user for testing."""
+    user = User(
+        username="counterman_test",
+        password_hash=hash_password("counter123"),
+        role="counterman",
+        is_active=True,
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+def _get_counter_token(client, username="counterman_test", password="counter123"):
+    """Helper to get counterman auth token."""
+    res = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert res.status_code == 200
+    return res.json()["access_token"]
+
+
+def test_approve_reservation_pending_to_confirmed(client, db_session):
+    """Counterman approves a pending reservation: pending -> confirmed, logs audit."""
+    table = RestaurantTable(table_number="T10", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    _create_counter_user(db_session)
+    token = _get_counter_token(client)
+
+    start = "2030-06-20T08:00:00+00:00"
+    end = "2030-06-20T09:30:00+00:00"
+
+    # Create pending reservation
+    response = client.post(
+        "/api/reservations/",
+        json={
+            "table_id": table.id,
+            "customer_name": "Pending Guest",
+            "customer_phone": "+999888777",
+            "party_size": 2,
+            "reservation_start": start,
+            "reservation_end": end,
+        },
+    )
+    assert response.status_code == 201
+    res_id = response.json()["id"]
+    assert response.json()["status"] == "pending"
+
+    # Counterman approves
+    approve_res = client.post(
+        f"/api/counter/reservations/{res_id}/approve",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert approve_res.status_code == 200
+    data = approve_res.json()
+    assert data["status"] == "confirmed"
+    assert data["id"] == res_id
+
+    # Verify audit log
+    audit = db_session.query(AuditLog).filter(
+        AuditLog.entity_type == "reservation",
+        AuditLog.entity_id == res_id,
+        AuditLog.action == "reservation.approved"
+    ).first()
+    assert audit is not None
+    assert "approved" in audit.details
+
+
+def test_decline_reservation_frees_slot_returns_suggested_slots(client, db_session):
+    """Counterman declines a pending reservation: pending -> cancelled, frees slot, returns suggested_slots, logs audit."""
+    table = RestaurantTable(table_number="T11", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    _create_counter_user(db_session)
+    token = _get_counter_token(client)
+
+    start = "2030-06-21T08:00:00+00:00"
+    end = "2030-06-21T09:30:00+00:00"
+
+    # Create pending reservation
+    response = client.post(
+        "/api/reservations/",
+        json={
+            "table_id": table.id,
+            "customer_name": "Declined Guest",
+            "customer_phone": "+888777666",
+            "party_size": 2,
+            "reservation_start": start,
+            "reservation_end": end,
+        },
+    )
+    assert response.status_code == 201
+    res_id = response.json()["id"]
+    assert response.json()["status"] == "pending"
+
+    # Counterman declines with reason
+    decline_res = client.post(
+        f"/api/counter/reservations/{res_id}/decline",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"reason": "Table reserved for VIP"},
+    )
+    assert decline_res.status_code == 200
+    data = decline_res.json()
+    assert data["status"] == "cancelled"
+    assert data["decline_reason"] == "Table reserved for VIP"
+    assert "suggested_slots" in data
+    assert isinstance(data["suggested_slots"], list)
+
+    # Verify audit log
+    audit = db_session.query(AuditLog).filter(
+        AuditLog.entity_type == "reservation",
+        AuditLog.entity_id == res_id,
+        AuditLog.action == "reservation.declined"
+    ).first()
+    assert audit is not None
+    assert "declined" in audit.details
+    assert "VIP" in audit.details
+
+    # Verify the table slot is freed (availability should show slots for that time)
+    date_str = "2030-06-21"
+    avail_res = client.get(f"/api/reservations/availability?date={date_str}&party_size=2")
+    assert avail_res.status_code == 200
+    avail_data = avail_res.json()
+    # Should have at least one slot for that time
+    found = False
+    for slot in avail_data["slots"]:
+        if slot["start"] == start:
+            found = True
+            break
+    assert found
+
+
+def test_decline_reservation_without_reason(client, db_session):
+    """Counterman can decline without providing a reason."""
+    table = RestaurantTable(table_number="T12", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    _create_counter_user(db_session)
+    token = _get_counter_token(client)
+
+    start = "2030-06-22T08:00:00+00:00"
+    end = "2030-06-22T09:30:00+00:00"
+
+    response = client.post(
+        "/api/reservations/",
+        json={
+            "table_id": table.id,
+            "customer_name": "No Reason Guest",
+            "customer_phone": "+777666555",
+            "party_size": 2,
+            "reservation_start": start,
+            "reservation_end": end,
+        },
+    )
+    res_id = response.json()["id"]
+
+    decline_res = client.post(
+        f"/api/counter/reservations/{res_id}/decline",
+        headers={"Authorization": f"Bearer {token}"},
+        json={},  # No reason
+    )
+    assert decline_res.status_code == 200
+    data = decline_res.json()
+    assert data["status"] == "cancelled"
+    assert data["decline_reason"] is None
+
+
+def test_approve_non_pending_fails(client, db_session):
+    """Approving a non-pending reservation should fail."""
+    table = RestaurantTable(table_number="T13", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    _create_counter_user(db_session)
+    token = _get_counter_token(client)
+
+    start = "2030-06-23T08:00:00+00:00"
+    end = "2030-06-23T09:30:00+00:00"
+
+    # Create and confirm a reservation directly in DB
+    res_obj = Reservation(
+        table_id=table.id,
+        customer_name="Already Confirmed",
+        customer_phone="+666555444",
+        party_size=2,
+        reservation_start=datetime.fromisoformat(start.replace("Z", "+00:00")),
+        reservation_end=datetime.fromisoformat(end.replace("Z", "+00:00")),
+        status="confirmed",
+    )
+    db_session.add(res_obj)
+    db_session.commit()
+
+    # Try to approve already confirmed reservation
+    approve_res = client.post(
+        f"/api/counter/reservations/{res_obj.id}/approve",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert approve_res.status_code == 400
+    assert "Only pending reservations can be approved" in approve_res.json()["detail"]
+
+
+def test_decline_non_pending_fails(client, db_session):
+    """Declining a non-pending reservation should fail."""
+    table = RestaurantTable(table_number="T14", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    _create_counter_user(db_session)
+    token = _get_counter_token(client)
+
+    start = "2030-06-24T08:00:00+00:00"
+    end = "2030-06-24T09:30:00+00:00"
+
+    # Create a cancelled reservation directly in DB
+    res_obj = Reservation(
+        table_id=table.id,
+        customer_name="Already Cancelled",
+        customer_phone="+555444333",
+        party_size=2,
+        reservation_start=datetime.fromisoformat(start.replace("Z", "+00:00")),
+        reservation_end=datetime.fromisoformat(end.replace("Z", "+00:00")),
+        status="cancelled",
+    )
+    db_session.add(res_obj)
+    db_session.commit()
+
+    # Try to decline already cancelled reservation
+    decline_res = client.post(
+        f"/api/counter/reservations/{res_obj.id}/decline",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"reason": "Test"},
+    )
+    assert decline_res.status_code == 400
+    assert "Only pending reservations can be declined" in decline_res.json()["detail"]
+
+
+def test_get_declined_reservation_includes_suggested_slots(client, db_session):
+    """GET /api/reservations/{id} for declined reservation includes suggested_slots."""
+    table = RestaurantTable(table_number="T15", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    _create_counter_user(db_session)
+    token = _get_counter_token(client)
+
+    start = "2030-06-25T08:00:00+00:00"
+    end = "2030-06-25T09:30:00+00:00"
+
+    response = client.post(
+        "/api/reservations/",
+        json={
+            "table_id": table.id,
+            "customer_name": "Declined Get Test",
+            "customer_phone": "+444333222",
+            "party_size": 2,
+            "reservation_start": start,
+            "reservation_end": end,
+        },
+    )
+    res_id = response.json()["id"]
+
+    # Decline it
+    client.post(
+        f"/api/counter/reservations/{res_id}/decline",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"reason": "Fully booked"},
+    )
+
+    # Get the reservation
+    get_res = client.get(f"/api/reservations/{res_id}")
+    assert get_res.status_code == 200
+    data = get_res.json()
+    assert data["status"] == "cancelled"
+    assert data["decline_reason"] == "Fully booked"
+    assert "suggested_slots" in data
+    assert isinstance(data["suggested_slots"], list)
+    # Should have at least one suggested slot
+    assert len(data["suggested_slots"]) > 0
+    for slot in data["suggested_slots"]:
+        assert "start" in slot
+        assert "end" in slot
+        assert "table_id" in slot
+        assert "table_number" in slot

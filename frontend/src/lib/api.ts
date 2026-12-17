@@ -17,6 +17,8 @@ import {
   ToggleAvailabilityRequest,
   OrderFeedbackOut,
   CounterFeedbackOut,
+  Reservation,
+  DeclineReservationRequest,
 } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -285,6 +287,56 @@ export async function fetchCounterReservations(date?: string): Promise<CounterRe
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch reservations" }));
     throw new Error(err.detail || "Failed to fetch reservations");
+  }
+  return res.json();
+}
+
+// ==========================================
+// Public Reservation API
+// ==========================================
+
+export async function fetchReservation(id: number): Promise<Reservation | null> {
+  const res = await fetch(`${API_BASE}/api/reservations/${id}`);
+  if (!res.ok) {
+    if (res.status === 404) return null;
+    throw new Error("Failed to fetch reservation");
+  }
+  return res.json();
+}
+
+// ==========================================
+// Counter Reservation Approval API
+// ==========================================
+
+export async function approveReservation(id: number): Promise<Reservation> {
+  const res = await fetch(`${API_BASE}/api/counter/reservations/${id}/approve`, {
+    method: "POST",
+    headers: getAuthHeader("counterman"),
+  });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to approve reservation" }));
+    throw new Error(err.detail || "Failed to approve reservation");
+  }
+  return res.json();
+}
+
+export async function declineReservation(id: number, reason?: string): Promise<Reservation> {
+  const res = await fetch(`${API_BASE}/api/counter/reservations/${id}/decline`, {
+    method: "POST",
+    headers: getAuthHeader("counterman"),
+    body: JSON.stringify({ reason } as DeclineReservationRequest),
+  });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStaffAuth();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const err = await res.json().catch(() => ({ detail: "Failed to decline reservation" }));
+    throw new Error(err.detail || "Failed to decline reservation");
   }
   return res.json();
 }

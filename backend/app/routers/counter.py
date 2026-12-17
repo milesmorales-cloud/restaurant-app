@@ -11,13 +11,15 @@ from app.schemas.counter import (
     CounterOrderList, CounterOrderOut, ConfirmOrderRequest,
     StatusUpdateRequest, VoidOrderRequest, ReservationOut,
     CounterMenuItemsOut, CounterMenuItemOut, ToggleAvailabilityRequest,
-    CounterFeedbackOut
+    CounterFeedbackOut, AvailableSlotOut, DeclineReservationRequest
 )
+from app.schemas.reservation import ReservationOut as PublicReservationOut
 from app.services.counter_service import (
     list_orders, confirm_order, update_order_status, void_order, list_reservations_for_date,
     list_counter_menu_items, toggle_counter_item_availability,
     list_counter_feedback, acknowledge_feedback
 )
+from app.services.reservation_service import approve_reservation, decline_reservation
 
 router = APIRouter(prefix="/api/counter", tags=["counter"])
 
@@ -74,6 +76,43 @@ def get_reservations(
 ):
     """List reservations for a given date for kitchen/seating coordination."""
     return list_reservations_for_date(db, date)
+
+
+@router.post("/reservations/{reservation_id}/approve", response_model=PublicReservationOut)
+def approve_reservation_route(
+    reservation_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    """Approve a pending reservation (pending -> confirmed) with audit log."""
+    try:
+        result = approve_reservation(db, reservation_id, current_user)
+    except Exception as e:
+        if "Only pending reservations can be approved" in str(e):
+            raise HTTPException(status_code=400, detail="Only pending reservations can be approved")
+        raise
+    if result is None:
+        raise HTTPException(status_code=404, detail="Reservation not found")
+    return result
+
+
+@router.post("/reservations/{reservation_id}/decline", response_model=PublicReservationOut)
+def decline_reservation_route(
+    reservation_id: int,
+    request: DeclineReservationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("counterman", "admin")),
+):
+    """Decline a pending reservation (pending -> cancelled), frees slot, returns suggested alternatives, logs audit."""
+    try:
+        result = decline_reservation(db, reservation_id, current_user, request.reason)
+    except Exception as e:
+        if "Only pending reservations can be declined" in str(e):
+            raise HTTPException(status_code=400, detail="Only pending reservations can be declined")
+        raise
+    if result is None:
+        raise HTTPException(status_code=404, detail="Reservation not found")
+    return result
 
 
 @router.get("/menu", response_model=CounterMenuItemsOut)

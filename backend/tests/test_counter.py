@@ -460,3 +460,204 @@ def test_counter_toggle_availability_admin_also_allowed(client, db_session, admi
     )
     assert res.status_code == 200
     assert res.json()["is_available"] is False
+
+
+# ==========================================
+# Counter Reservation Approval/Decline Tests
+# ==========================================
+
+
+def test_counter_approve_reservation(client, db_session, counter_token):
+    """POST /api/counter/reservations/{id}/approve transitions pending -> confirmed and logs audit."""
+    table = RestaurantTable(table_number="T30", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    # Create pending reservation via public API
+    start = "2030-07-01T08:00:00+00:00"
+    end = "2030-07-01T09:30:00+00:00"
+    res = client.post(
+        "/api/reservations/",
+        json={
+            "table_id": table.id,
+            "customer_name": "Approve Test",
+            "customer_phone": "+111222333",
+            "party_size": 2,
+            "reservation_start": start,
+            "reservation_end": end,
+        },
+    )
+    assert res.status_code == 201
+    res_id = res.json()["id"]
+    assert res.json()["status"] == "pending"
+
+    # Counterman approves
+    approve_res = client.post(
+        f"/api/counter/reservations/{res_id}/approve",
+        headers={"Authorization": f"Bearer {counter_token}"},
+    )
+    assert approve_res.status_code == 200
+    data = approve_res.json()
+    assert data["status"] == "confirmed"
+    assert data["id"] == res_id
+
+    # Verify audit log
+    audit = db_session.query(AuditLog).filter(
+        AuditLog.entity_type == "reservation",
+        AuditLog.entity_id == res_id,
+        AuditLog.action == "reservation.approved"
+    ).first()
+    assert audit is not None
+    assert "approved" in audit.details
+
+
+def test_counter_decline_reservation_frees_slot_and_suggests_alternatives(client, db_session, counter_token):
+    """POST /api/counter/reservations/{id}/decline transitions pending -> cancelled, frees slot, returns suggested_slots, logs audit."""
+    table = RestaurantTable(table_number="T31", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    start = "2030-07-02T08:00:00+00:00"
+    end = "2030-07-02T09:30:00+00:00"
+    res = client.post(
+        "/api/reservations/",
+        json={
+            "table_id": table.id,
+            "customer_name": "Decline Test",
+            "customer_phone": "+222333444",
+            "party_size": 2,
+            "reservation_start": start,
+            "reservation_end": end,
+        },
+    )
+    assert res.status_code == 201
+    res_id = res.json()["id"]
+    assert res.json()["status"] == "pending"
+
+    # Counterman declines with reason
+    decline_res = client.post(
+        f"/api/counter/reservations/{res_id}/decline",
+        headers={"Authorization": f"Bearer {counter_token}"},
+        json={"reason": "Double booked"},
+    )
+    assert decline_res.status_code == 200
+    data = decline_res.json()
+    assert data["status"] == "cancelled"
+    assert data["decline_reason"] == "Double booked"
+    assert "suggested_slots" in data
+    assert isinstance(data["suggested_slots"], list)
+
+    # Verify audit log
+    audit = db_session.query(AuditLog).filter(
+        AuditLog.entity_type == "reservation",
+        AuditLog.entity_id == res_id,
+        AuditLog.action == "reservation.declined"
+    ).first()
+    assert audit is not None
+    assert "declined" in audit.details
+    assert "Double booked" in audit.details
+
+    # Verify table slot is freed
+    avail_res = client.get("/api/reservations/availability?date=2030-07-02&party_size=2")
+    assert avail_res.status_code == 200
+    avail_data = avail_res.json()
+    found = any(slot["start"] == start for slot in avail_data["slots"])
+    assert found
+
+
+def test_counter_decline_reservation_without_reason(client, db_session, counter_token):
+    """Decline without reason works and sets decline_reason to None."""
+    table = RestaurantTable(table_number="T32", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    start = "2030-07-03T08:00:00+00:00"
+    end = "2030-07-03T09:30:00+00:00"
+    res = client.post(
+        "/api/reservations/",
+        json={
+            "table_id": table.id,
+            "customer_name": "No Reason Decline",
+            "customer_phone": "+333444555",
+            "party_size": 2,
+            "reservation_start": start,
+            "reservation_end": end,
+        },
+    )
+    res_id = res.json()["id"]
+
+    decline_res = client.post(
+        f"/api/counter/reservations/{res_id}/decline",
+        headers={"Authorization": f"Bearer {counter_token}"},
+        json={},
+    )
+    assert decline_res.status_code == 200
+    data = decline_res.json()
+    assert data["status"] == "cancelled"
+    assert data["decline_reason"] is None
+
+
+def test_counter_approve_non_pending_fails(client, db_session, counter_token):
+    """Approving a non-pending reservation returns 400."""
+    table = RestaurantTable(table_number="T33", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    start = "2030-07-04T08:00:00+00:00"
+    end = "2030-07-04T09:30:00+00:00"
+    res_obj = Reservation(
+        table_id=table.id,
+        customer_name="Already Confirmed",
+        customer_phone="+444555666",
+        party_size=2,
+        reservation_start=datetime.fromisoformat(start.replace("Z", "+00:00")),
+        reservation_end=datetime.fromisoformat(end.replace("Z", "+00:00")),
+        status="confirmed",
+    )
+    db_session.add(res_obj)
+    db_session.commit()
+
+    approve_res = client.post(
+        f"/api/counter/reservations/{res_obj.id}/approve",
+        headers={"Authorization": f"Bearer {counter_token}"},
+    )
+    assert approve_res.status_code == 400
+    assert "Only pending reservations can be approved" in approve_res.json()["detail"]
+
+
+def test_counter_decline_non_pending_fails(client, db_session, counter_token):
+    """Declining a non-pending reservation returns 400."""
+    table = RestaurantTable(table_number="T34", capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+
+    start = "2030-07-05T08:00:00+00:00"
+    end = "2030-07-05T09:30:00+00:00"
+    res_obj = Reservation(
+        table_id=table.id,
+        customer_name="Already Cancelled",
+        customer_phone="+555666777",
+        party_size=2,
+        reservation_start=datetime.fromisoformat(start.replace("Z", "+00:00")),
+        reservation_end=datetime.fromisoformat(end.replace("Z", "+00:00")),
+        status="cancelled",
+    )
+    db_session.add(res_obj)
+    db_session.commit()
+
+    decline_res = client.post(
+        f"/api/counter/reservations/{res_obj.id}/decline",
+        headers={"Authorization": f"Bearer {counter_token}"},
+        json={"reason": "Test"},
+    )
+    assert decline_res.status_code == 400
+    assert "Only pending reservations can be declined" in decline_res.json()["detail"]
+
+
+def test_counter_approve_decline_unauthenticated(client):
+    """Approve/decline without auth returns 401."""
+    res = client.post("/api/counter/reservations/1/approve")
+    assert res.status_code == 401
+
+    res = client.post("/api/counter/reservations/1/decline", json={"reason": "test"})
+    assert res.status_code == 401

@@ -3,7 +3,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import select, and_, or_
 from sqlalchemy.exc import IntegrityError
-from app.models.restaurant import Reservation, RestaurantTable
+from app.models.restaurant import Reservation, RestaurantTable, AuditLog, User
 
 
 def _to_aware_utc(dt: datetime) -> datetime:
@@ -145,7 +145,7 @@ def create_reservation(
         select(Reservation).where(
             and_(
                 Reservation.table_id == table_id,
-                Reservation.status == "confirmed",
+                Reservation.status.in_(["pending", "confirmed"]),
                 Reservation.reservation_start < end_dt,
                 Reservation.reservation_end > start_dt,
             )
@@ -163,7 +163,7 @@ def create_reservation(
         party_size=party_size,
         reservation_start=start_dt,
         reservation_end=end_dt,
-        status="confirmed",
+        status="pending",
         special_requests=special_requests,
     )
 
@@ -183,6 +183,7 @@ def create_reservation(
             "reservation_end": db_reservation.reservation_end.isoformat(),
             "status": db_reservation.status,
             "special_requests": db_reservation.special_requests,
+            "decline_reason": db_reservation.decline_reason,
             "created_at": db_reservation.created_at.isoformat(),
         }
     except IntegrityError as e:
@@ -220,6 +221,73 @@ def get_reservation(db: Session, reservation_id: int) -> Optional[dict]:
     if not db_reservation:
         return None
 
+    result = {
+        "id": db_reservation.id,
+        "table_id": db_reservation.table_id,
+        "table_number": db_reservation.table.table_number,
+        "customer_name": db_reservation.customer_name,
+        "customer_phone": db_reservation.customer_phone,
+        "customer_email": db_reservation.customer_email,
+        "party_size": db_reservation.party_size,
+        "reservation_start": db_reservation.reservation_start.isoformat(),
+        "reservation_end": db_reservation.reservation_end.isoformat(),
+        "status": db_reservation.status,
+        "special_requests": db_reservation.special_requests,
+        "decline_reason": db_reservation.decline_reason,
+        "created_at": db_reservation.created_at.isoformat(),
+    }
+
+    # Add suggested_slots for declined or cancelled reservations
+    if db_reservation.status in ("cancelled", "declined"):
+        from app.services.reservation_service import compute_available_slots
+        date_str = db_reservation.reservation_start.astimezone(timezone.utc).date().isoformat()
+        suggested_slots = compute_available_slots(db, date_str, db_reservation.party_size)
+        formatted_slots = []
+        for slot in suggested_slots:
+            if slot["available_tables"]:
+                table = slot["available_tables"][0]
+                formatted_slots.append({
+                    "start": slot["start"],
+                    "end": slot["end"],
+                    "table_id": table["table_id"],
+                    "table_number": table["table_number"],
+                })
+        result["suggested_slots"] = formatted_slots
+
+    return result
+
+
+def approve_reservation(db: Session, reservation_id: int, actor: User) -> Optional[dict]:
+    """
+    Approve a pending reservation (pending -> confirmed).
+    Logs audit entry.
+    Returns the updated reservation dict or None if not found.
+    """
+    db_reservation = db.execute(
+        select(Reservation).where(Reservation.id == reservation_id)
+    ).scalar_one_or_none()
+
+    if not db_reservation:
+        return None
+
+    if db_reservation.status != "pending":
+        raise Exception("400 Bad Request: Only pending reservations can be approved")
+
+    db_reservation.status = "confirmed"
+
+    # Write audit log
+    audit = AuditLog(
+        actor_id=actor.id,
+        action="reservation.approved",
+        entity_type="reservation",
+        entity_id=db_reservation.id,
+        details=f"Reservation #{db_reservation.id} approved by {actor.username}",
+    )
+    db.add(audit)
+
+    db.commit()
+    db.refresh(db_reservation)
+
     return {
         "id": db_reservation.id,
         "table_id": db_reservation.table_id,
@@ -232,5 +300,75 @@ def get_reservation(db: Session, reservation_id: int) -> Optional[dict]:
         "reservation_end": db_reservation.reservation_end.isoformat(),
         "status": db_reservation.status,
         "special_requests": db_reservation.special_requests,
+        "decline_reason": db_reservation.decline_reason,
         "created_at": db_reservation.created_at.isoformat(),
+    }
+
+
+def decline_reservation(db: Session, reservation_id: int, actor: User, reason: Optional[str] = None) -> Optional[dict]:
+    """
+    Decline a pending reservation (pending -> cancelled/declined).
+    Frees the table slot, logs audit entry, stores decline reason.
+    Returns the updated reservation dict with suggested_slots or None if not found.
+    """
+    from app.services.reservation_service import compute_available_slots
+
+    db_reservation = db.execute(
+        select(Reservation).where(Reservation.id == reservation_id)
+    ).scalar_one_or_none()
+
+    if not db_reservation:
+        return None
+
+    if db_reservation.status != "pending":
+        raise Exception("400 Bad Request: Only pending reservations can be declined")
+
+    # Store decline reason
+    db_reservation.status = "cancelled"
+    db_reservation.decline_reason = reason
+
+    # Write audit log
+    audit = AuditLog(
+        actor_id=actor.id,
+        action="reservation.declined",
+        entity_type="reservation",
+        entity_id=db_reservation.id,
+        details=f"Reservation #{db_reservation.id} declined by {actor.username}" + (f": {reason}" if reason else ""),
+    )
+    db.add(audit)
+
+    db.commit()
+    db.refresh(db_reservation)
+
+    # Compute suggested alternative slots for the same date and party_size
+    date_str = db_reservation.reservation_start.astimezone(timezone.utc).date().isoformat()
+    suggested_slots = compute_available_slots(db, date_str, db_reservation.party_size)
+
+    # Format suggested slots for response
+    formatted_slots = []
+    for slot in suggested_slots:
+        if slot["available_tables"]:
+            table = slot["available_tables"][0]
+            formatted_slots.append({
+                "start": slot["start"],
+                "end": slot["end"],
+                "table_id": table["table_id"],
+                "table_number": table["table_number"],
+            })
+
+    return {
+        "id": db_reservation.id,
+        "table_id": db_reservation.table_id,
+        "table_number": db_reservation.table.table_number,
+        "customer_name": db_reservation.customer_name,
+        "customer_phone": db_reservation.customer_phone,
+        "customer_email": db_reservation.customer_email,
+        "party_size": db_reservation.party_size,
+        "reservation_start": db_reservation.reservation_start.isoformat(),
+        "reservation_end": db_reservation.reservation_end.isoformat(),
+        "status": db_reservation.status,
+        "special_requests": db_reservation.special_requests,
+        "decline_reason": db_reservation.decline_reason,
+        "created_at": db_reservation.created_at.isoformat(),
+        "suggested_slots": formatted_slots,
     }

@@ -111,8 +111,9 @@ class Reservation(Base):
     party_size: Mapped[int] = mapped_column(Integer, nullable=False)
     reservation_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     reservation_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), default="confirmed", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
     special_requests: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decline_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     table: Mapped["RestaurantTable"] = relationship(back_populates="reservations")

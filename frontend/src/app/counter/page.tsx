@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState, useId, useSyncExternalStore, useCallback } from "react";
+import {
+  useEffect,
+  useState,
+  useId,
+  useSyncExternalStore,
+  useCallback,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   getStaffAuth,
@@ -10,6 +17,8 @@ import {
   updateCounterOrderStatus,
   voidCounterOrder,
   fetchCounterReservations,
+  approveReservation,
+  declineReservation,
   fetchCounterMenu,
   toggleCounterItemAvailability,
   fetchCounterFeedback,
@@ -18,12 +27,202 @@ import {
   formatEatTime,
 } from "@/lib/api";
 import { CounterOrder, CounterReservation, CounterMenuItemOut, CounterFeedbackOut } from "@/types/api";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Check, X } from "lucide-react";
 
 type Tab = "orders" | "reservations" | "stock" | "feedback";
 type KitchenFilter = "all" | "confirmed" | "preparing" | "ready";
 
 const ETA_PRESETS = [15, 25, 35, 45];
+
+interface ReservationSectionProps {
+  title: string;
+  count: number;
+  note?: string;
+  emptyMessage: string;
+  children: ReactNode;
+}
+
+function ReservationSection({
+  title,
+  count,
+  note,
+  emptyMessage,
+  children,
+}: ReservationSectionProps) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="font-display font-semibold text-lg text-ink">{title}</h3>
+          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-surface-elevated text-ink border border-border">
+            {count}
+          </span>
+        </div>
+        {note && <span className="text-xs text-ink-muted">{note}</span>}
+      </div>
+      {children}
+      {count === 0 && (
+        <div className="p-6 bg-surface-elevated border border-dashed border-border rounded-xl text-center text-ink-muted text-sm">
+          {emptyMessage}
+        </div>
+      )}
+    </section>
+  );
+}
+
+interface ReservationCardProps {
+  reservation: CounterReservation;
+  actionState?: string;
+  onApprove: (id: number) => void;
+  onDecline: (reservation: CounterReservation) => void;
+}
+
+function ReservationCard({
+  reservation,
+  actionState,
+  onApprove,
+  onDecline,
+}: ReservationCardProps) {
+  const isPending = reservation.status === "pending";
+  const isApproving = actionState === "approve";
+  const isDeclining = actionState === "decline";
+  const statusStyles =
+    reservation.status === "pending"
+      ? "bg-pending text-pending-fg"
+      : reservation.status === "confirmed"
+        ? "bg-confirmed text-confirmed-fg"
+        : reservation.status === "cancelled"
+          ? "bg-red-50 text-red-700"
+          : "bg-surface-elevated text-ink border border-border";
+
+  return (
+    <div
+      className={`bg-surface-elevated border rounded-xl p-5 shadow-xs flex flex-col justify-between ${
+        isPending ? "border-amber-300/80" : "border-border"
+      }`}
+    >
+      <div>
+        {/* Reservation Header */}
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-surface-elevated text-ink border border-border">
+              Table {reservation.table_number}
+            </span>
+            <h3 className="font-display font-semibold text-base text-ink mt-2">
+              {reservation.customer_name}
+            </h3>
+            <p className="text-xs text-ink-muted tabular-nums">
+              {reservation.customer_phone}
+            </p>
+          </div>
+
+          <div className="text-right">
+            <span
+              className={`text-xs font-semibold px-2 py-0.5 rounded-full capitalize ${statusStyles}`}
+            >
+              {reservation.status === "cancelled" ? "Declined" : reservation.status}
+            </span>
+            <div className="text-xs text-ink-muted mt-1.5 tabular-nums">
+              Party of <span className="font-bold text-ink">{reservation.party_size}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Time slot */}
+        <div className="mb-3 p-2.5 bg-surface-elevated rounded-lg text-xs border border-border/60">
+          <div className="text-ink-muted mb-0.5 font-medium">Seating Window (EAT):</div>
+          <div className="font-semibold text-ink tabular-nums">
+            {formatEatTime(reservation.reservation_start)} –{" "}
+            {formatEatTime(reservation.reservation_end)}
+          </div>
+        </div>
+
+        {reservation.special_requests && (
+          <div className="mb-3 p-2 bg-amber-50/80 rounded-lg text-xs text-ink italic border border-amber-200/50">
+            &ldquo;{reservation.special_requests}&rdquo;
+          </div>
+        )}
+
+        {reservation.status === "cancelled" && reservation.decline_reason && (
+          <div className="mb-3 p-2 bg-red-50/80 rounded-lg text-xs text-red-900 border border-red-200/60">
+            <span className="font-semibold not-italic">Decline reason:</span>{" "}
+            {reservation.decline_reason}
+          </div>
+        )}
+
+        {/* Associated Pre-orders */}
+        {reservation.preorders && reservation.preorders.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-border">
+            <div className="text-[11px] font-semibold text-accent uppercase tracking-wider mb-2 flex items-center justify-between">
+              <span>Kitchen Pre-order</span>
+              <span className="text-ink-muted font-normal">
+                Order #{reservation.preorders[0].id}
+              </span>
+            </div>
+            {reservation.preorders.map((po) => (
+              <div key={po.id} className="space-y-1 text-xs">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="font-semibold uppercase text-[10px] px-1.5 py-0.2 bg-surface-elevated rounded">
+                    {po.status}
+                  </span>
+                  {po.receipt_number && (
+                    <span className="font-mono text-[10px] text-ink-muted">
+                      {po.receipt_number}
+                    </span>
+                  )}
+                </div>
+                {po.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex justify-between text-xs text-ink"
+                  >
+                    <span>
+                      {item.quantity}× {item.item_name || `Item #${item.menu_item_id}`}
+                    </span>
+                    <span className="text-ink-muted tabular-nums">
+                      {formatPrice(item.line_total_cents, po.currency)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 pt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-[11px] text-ink-muted">Reservation #{reservation.id}</span>
+
+        {isPending ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={isApproving || isDeclining}
+              onClick={() => onApprove(reservation.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-accent hover:bg-accent-hover text-white text-xs font-semibold rounded-lg shadow-xs transition-colors disabled:opacity-50"
+            >
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              {isApproving ? "Approving..." : "Approve"}
+            </button>
+            <button
+              type="button"
+              disabled={isApproving || isDeclining}
+              onClick={() => onDecline(reservation)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold rounded-lg transition-colors disabled:opacity-50"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              {isDeclining ? "Declining..." : "Decline"}
+            </button>
+          </div>
+        ) : (
+          <span className="text-[11px] font-semibold text-ink-muted capitalize">
+            {reservation.status === "cancelled" ? "No further action" : reservation.status}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function subscribeStorage(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -84,6 +283,11 @@ export default function CounterDashboardPage() {
 
   // Action loading state (orderId -> action string)
   const [actionLoading, setActionLoading] = useState<Record<number, string>>({});
+
+  const [reservationActionLoading, setReservationActionLoading] = useState<Record<number, string>>({});
+  const [declineModalReservation, setDeclineModalReservation] = useState<CounterReservation | null>(null);
+  const [declineReason, setDeclineReason] = useState("");
+  const [isDeclining, setIsDeclining] = useState(false);
 
   // Auth verification effect
   useEffect(() => {
@@ -205,6 +409,61 @@ export default function CounterDashboardPage() {
       setIsRefreshing(false);
     }
   }, [selectedDate, activeTab]);
+
+  const refreshReservations = useCallback(async () => {
+    const data = await fetchCounterReservations(selectedDate);
+    setReservations(data);
+  }, [selectedDate]);
+
+  const handleApproveReservation = async (reservationId: number) => {
+    setReservationActionLoading((prev) => ({ ...prev, [reservationId]: "approve" }));
+    setError(null);
+    setSuccessMessage(null);
+
+    try {
+      await approveReservation(reservationId);
+      setSuccessMessage(`Reservation #${reservationId} approved.`);
+      await refreshReservations();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to approve reservation";
+      setError(message);
+    } finally {
+      setReservationActionLoading((prev) => {
+        const next = { ...prev };
+        delete next[reservationId];
+        return next;
+      });
+    }
+  };
+
+  const handleOpenDeclineModal = (reservation: CounterReservation) => {
+    setDeclineModalReservation(reservation);
+    setDeclineReason("");
+  };
+
+  const handleConfirmDecline = async () => {
+    if (!declineModalReservation) return;
+
+    setIsDeclining(true);
+    setError(null);
+    setSuccessMessage(null);
+
+    try {
+      await declineReservation(
+        declineModalReservation.id,
+        declineReason.trim() || undefined
+      );
+      setSuccessMessage(`Reservation #${declineModalReservation.id} declined.`);
+      setDeclineModalReservation(null);
+      setDeclineReason("");
+      await refreshReservations();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to decline reservation";
+      setError(message);
+    } finally {
+      setIsDeclining(false);
+    }
+  };
 
   // Toggle availability action
   const handleToggleAvailability = async (itemId: number, newAvailability: boolean) => {
@@ -357,6 +616,12 @@ export default function CounterDashboardPage() {
       ? kitchenOrders
       : kitchenOrders.filter((o) => o.status === kitchenFilter);
 
+  const pendingReservations = reservations.filter((r) => r.status === "pending");
+  const confirmedReservations = reservations.filter((r) => r.status === "confirmed");
+  const otherReservations = reservations.filter(
+    (r) => r.status !== "pending" && r.status !== "confirmed"
+  );
+
   return (
     <div className="min-h-screen w-full max-w-7xl mx-auto px-4 sm:px-6 overflow-x-hidden bg-surface pb-16">
       {/* Top Station Bar */}
@@ -406,7 +671,7 @@ export default function CounterDashboardPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-nowrap justify-start items-center gap-6 overflow-x-auto border-b border-border/60 text-sm font-medium">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-nowrap justify-start items-center gap-6 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border-b border-border/60 text-sm font-medium">
            <button
              onClick={() => setActiveTab("orders")}
              className={`py-3 border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap ${
@@ -458,12 +723,19 @@ export default function CounterDashboardPage() {
              }`}
            >
              <span>Today&apos;s Reservations</span>
-             <span className="text-xs px-2 py-0.5 rounded-full bg-surface-elevated text-ink"
-               aria-label={`${reservations.length} ${reservations.length === 1 ? "reservation" : "reservations"}`}
-             >
-               {reservations.length}
-             </span>
-           </button>
+              <span
+                className={`text-xs px-2 py-0.5 rounded-full ${
+                  pendingReservations.length > 0
+                    ? "bg-accent text-white font-bold"
+                    : "bg-surface-elevated text-ink"
+                }`}
+                aria-label={`${pendingReservations.length} pending ${
+                  pendingReservations.length === 1 ? "reservation" : "reservations"
+                }`}
+              >
+                {pendingReservations.length}
+              </span>
+            </button>
         </div>
       </div>
 
@@ -897,99 +1169,70 @@ export default function CounterDashboardPage() {
             {reservations.length === 0 ? (
               <div className="p-16 bg-surface-elevated border border-dashed border-border rounded-xl text-center text-ink-muted text-sm">
                 <p className="font-medium text-ink mb-1">No reservations found</p>
-                <p className="text-xs">There are no confirmed bookings scheduled for {selectedDate}.</p>
+                <p className="text-xs">There are no reservations scheduled for {selectedDate}.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {reservations.map((res) => (
-                  <div
-                    key={res.id}
-                    className="bg-surface-elevated border border-border rounded-xl p-5 shadow-xs flex flex-col justify-between"
-                  >
-                    <div>
-                      {/* Reservation Header */}
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <div>
-                          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-surface-elevated text-ink border border-border">
-                            Table {res.table_number}
-                          </span>
-                          <h3 className="font-display font-semibold text-base text-ink mt-2">
-                            {res.customer_name}
-                          </h3>
-                          <p className="text-xs text-ink-muted tabular-nums">
-                            {res.customer_phone}
-                          </p>
-                        </div>
-
-                        <div className="text-right">
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-active text-active-fg capitalize">
-                            {res.status}
-                          </span>
-                          <div className="text-xs text-ink-muted mt-1.5 tabular-nums">
-                            Party of <span className="font-bold text-ink">{res.party_size}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Time slot */}
-                      <div className="mb-3 p-2.5 bg-surface-elevated rounded-lg text-xs border border-border/60">
-                        <div className="text-ink-muted mb-0.5 font-medium">Seating Window (EAT):</div>
-                        <div className="font-semibold text-ink tabular-nums">
-                          {formatEatTime(res.reservation_start)} – {formatEatTime(res.reservation_end)}
-                        </div>
-                      </div>
-
-                      {res.special_requests && (
-                        <div className="mb-3 p-2 bg-amber-50/80 rounded-lg text-xs text-ink italic border border-amber-200/50">
-                          &ldquo;{res.special_requests}&rdquo;
-                        </div>
-                      )}
-
-                      {/* Associated Pre-orders */}
-                      {res.preorders && res.preorders.length > 0 && (
-                        <div className="mt-4 pt-3 border-t border-border">
-                          <div className="text-[11px] font-semibold text-accent uppercase tracking-wider mb-2 flex items-center justify-between">
-                            <span>Kitchen Pre-order</span>
-                            <span className="text-ink-muted font-normal">
-                              Order #{res.preorders[0].id}
-                            </span>
-                          </div>
-                          {res.preorders.map((po) => (
-                            <div key={po.id} className="space-y-1 text-xs">
-                              <div className="flex items-center gap-2 mb-1.5">
-                                <span className="font-semibold uppercase text-[10px] px-1.5 py-0.2 bg-surface-elevated rounded">
-                                  {po.status}
-                                </span>
-                                {po.receipt_number && (
-                                  <span className="font-mono text-[10px] text-ink-muted">
-                                    {po.receipt_number}
-                                  </span>
-                                )}
-                              </div>
-                              {po.items.map((item) => (
-                                <div
-                                  key={item.id}
-                                  className="flex justify-between text-xs text-ink"
-                                >
-                                  <span>
-                                    {item.quantity}× {item.item_name || `Item #${item.menu_item_id}`}
-                                  </span>
-                                  <span className="text-ink-muted tabular-nums">
-                                    {formatPrice(item.line_total_cents, po.currency)}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          ))}
-                        </div>
-                      )}
+              <div className="space-y-8">
+                <ReservationSection
+                  title="Pending Requests"
+                  count={pendingReservations.length}
+                  note="Awaiting confirmation"
+                  emptyMessage="No pending requests for this date."
+                >
+                  {pendingReservations.length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                      {pendingReservations.map((res) => (
+                        <ReservationCard
+                          key={res.id}
+                          reservation={res}
+                          actionState={reservationActionLoading[res.id]}
+                          onApprove={handleApproveReservation}
+                          onDecline={handleOpenDeclineModal}
+                        />
+                      ))}
                     </div>
+                  )}
+                </ReservationSection>
 
-                    <div className="mt-4 pt-3 border-t border-border/60 text-right text-[11px] text-ink-muted">
-                      Reservation #{res.id}
+                <ReservationSection
+                  title="Confirmed Bookings"
+                  count={confirmedReservations.length}
+                  note="Ready to seat"
+                  emptyMessage="No confirmed bookings for this date."
+                >
+                  {confirmedReservations.length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                      {confirmedReservations.map((res) => (
+                        <ReservationCard
+                          key={res.id}
+                          reservation={res}
+                          onApprove={handleApproveReservation}
+                          onDecline={handleOpenDeclineModal}
+                        />
+                      ))}
                     </div>
-                  </div>
-                ))}
+                  )}
+                </ReservationSection>
+
+                <ReservationSection
+                  title="Other / Declined"
+                  count={otherReservations.length}
+                  note="Not awaiting confirmation"
+                  emptyMessage="No declined or other reservations for this date."
+                >
+                  {otherReservations.length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                      {otherReservations.map((res) => (
+                        <ReservationCard
+                          key={res.id}
+                          reservation={res}
+                          onApprove={handleApproveReservation}
+                          onDecline={handleOpenDeclineModal}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </ReservationSection>
               </div>
             )}
           </div>
@@ -1159,6 +1402,71 @@ export default function CounterDashboardPage() {
                 className="px-4 py-2 text-xs font-semibold rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
               >
                 {isVoiding ? "Voiding Order..." : "Confirm Void Order"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Decline Reservation Modal Dialog */}
+      {declineModalReservation && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="decline-modal-title"
+          aria-describedby="decline-modal-description"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md bg-surface-elevated rounded-2xl border border-border shadow-xl p-6">
+            <h3 id="decline-modal-title" className="font-display font-semibold text-xl text-ink mb-1">
+              Decline Reservation #{declineModalReservation.id}
+            </h3>
+            <p
+              id="decline-modal-description"
+              className="text-xs text-ink-muted mb-4"
+            >
+              {declineModalReservation.customer_name} · Table{" "}
+              {declineModalReservation.table_number} · Party of{" "}
+              {declineModalReservation.party_size}
+            </p>
+
+            <div className="mb-4">
+              <label
+                htmlFor="decline-reason-input"
+                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+              >
+                Decline Reason{" "}
+                <span className="normal-case font-normal text-ink-muted">(optional)</span>
+              </label>
+              <textarea
+                id="decline-reason-input"
+                rows={3}
+                value={declineReason}
+                onChange={(e) => setDeclineReason(e.target.value)}
+                placeholder="e.g. Table unavailable, guest requested a different time..."
+                className="w-full p-3 text-xs border border-border rounded-lg bg-white text-ink focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isDeclining}
+                onClick={() => {
+                  setDeclineModalReservation(null);
+                  setDeclineReason("");
+                }}
+                className="px-4 py-2 text-xs font-medium rounded-lg border border-border text-ink hover:bg-surface-hover transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeclining}
+                onClick={handleConfirmDecline}
+                className="px-4 py-2 text-xs font-semibold rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
+              >
+                {isDeclining ? "Declining..." : "Confirm Decline"}
               </button>
             </div>
           </div>

@@ -2,8 +2,9 @@
 
 import { Button } from "glisse";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { createReservation } from "@/lib/api";
-import type { AvailableSlot, Reservation } from "@/types/api";
+import type { AvailableSlot } from "@/types/api";
 
 interface ConfirmationStepProps {
   partySize: number;
@@ -15,11 +16,11 @@ interface ConfirmationStepProps {
     email: string;
     requests: string;
   };
-  onConfirm: (reservation: Reservation) => void;
   onBack: () => void;
 }
 
-export function ConfirmationStep({ partySize, date, slot, formData, onConfirm, onBack }: ConfirmationStepProps) {
+export function ConfirmationStep({ partySize, date, slot, formData, onBack }: ConfirmationStepProps) {
+  const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,7 +59,7 @@ export function ConfirmationStep({ partySize, date, slot, formData, onConfirm, o
         reservation_start: slot.start,
         reservation_end: slot.end,
       });
-      onConfirm(res);
+      router.push(`/reserve/${res.id}`);
     } catch (e: unknown) {
       const err = e as { detail?: string };
       setError(err.detail || "Booking failed. Please try again.");
