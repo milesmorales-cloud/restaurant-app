@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { ArrowRight } from "lucide-react";
 
 const STORAGE_KEY = "saffron_welcome_splash_seen";
 
@@ -123,16 +124,7 @@ export function WelcomeSplash() {
           aria-label="Enter site immediately"
         >
           <span>Enter</span>
-          <svg
-            className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 text-[#C2410C]"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-            aria-hidden="true"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-          </svg>
+          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 text-[#C2410C]" aria-hidden="true" />
         </button>
         <span className="text-[10px] text-stone-400 tracking-wider">or tap anywhere to skip</span>
       </div>

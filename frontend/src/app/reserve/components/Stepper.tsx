@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { Check } from "lucide-react";
 
 interface Step {
   id: string;
@@ -97,9 +98,7 @@ export function Stepper({ steps, className = "" }: StepperProps) {
                 aria-hidden="true"
               >
                 {step.isComplete ? (
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={3}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 ) : (
                   step.label.charAt(0)
                 )}

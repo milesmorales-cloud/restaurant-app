@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useCart } from "@/context/CartContext";
 import { formatPrice, resolveImageUrl } from "@/lib/api";
 import Link from "next/link";
+import { X, Minus, Plus, ShoppingCart } from "lucide-react";
 
 interface CartDrawerProps {
   onClose?: () => void;
@@ -67,9 +68,7 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
             className="p-2 rounded-lg hover:bg-stone-100 transition-colors text-ink-muted"
             aria-label="Close cart"
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <X className="w-6 h-6" aria-hidden="true" />
           </button>
         </div>
 
@@ -94,9 +93,7 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
                     className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink"
                     aria-label="Decrease quantity"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
-                    </svg>
+                    <Minus className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <span className="font-display tabular-nums font-medium text-ink w-8 text-center">{item.quantity}</span>
                   <button
@@ -104,9 +101,7 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
                     className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink"
                     aria-label="Increase quantity"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                    </svg>
+                    <Plus className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <button
                     onClick={() => removeItem(item.menu_item_id)}
@@ -165,9 +160,7 @@ export function CartButton({ className = "" }: { className?: string }) {
       className={`relative p-2 rounded-lg transition-colors focus:outline-none ${className || "hover:bg-stone-100 text-ink"}`}
       aria-label={`Cart${totalItems > 0 ? `, ${totalItems} items` : ", empty"}`}
     >
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-      </svg>
+      <ShoppingCart className="w-6 h-6" aria-hidden="true" />
       {isHydrated && totalItems > 0 && (
         <span className="absolute -top-1 -right-1 w-5 h-5 bg-accent text-white text-xs font-medium rounded-full flex items-center justify-center">
           {totalItems > 99 ? "99+" : totalItems}

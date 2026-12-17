@@ -19,6 +19,7 @@ import {
 } from "@/lib/api";
 import { CounterOrder, CounterReservation, CounterMenuItemOut, CounterFeedbackOut } from "@/types/api";
 import { Switch } from "glisse";
+import { RefreshCw } from "lucide-react";
 
 type Tab = "orders" | "reservations" | "stock" | "feedback";
 type KitchenFilter = "all" | "confirmed" | "preparing" | "ready";
@@ -385,19 +386,10 @@ export default function CounterDashboardPage() {
               disabled={isRefreshing}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50"
             >
-              <svg
+              <RefreshCw
                 className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-accent" : "text-ink-muted"}`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                />
-              </svg>
+                aria-hidden="true"
+              />
               <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
             </button>
 
@@ -1031,19 +1023,10 @@ export default function CounterDashboardPage() {
                   disabled={isRefreshing || isLoadingMenu}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50"
                 >
-                  <svg
+                  <RefreshCw
                     className={`w-3.5 h-3.5 ${isRefreshing || isLoadingMenu ? "animate-spin text-accent" : "text-ink-muted"}`}
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                    />
-                  </svg>
+                    aria-hidden="true"
+                  />
                   <span>{isRefreshing || isLoadingMenu ? "Refreshing..." : "Refresh Stock"}</span>
                 </button>
               </div>

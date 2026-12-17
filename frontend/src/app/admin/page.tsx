@@ -32,6 +32,7 @@ import {
   AdminMenuItem,
   ImageUploadResponse,
 } from "@/types/api";
+import { RefreshCw, Layout, Receipt, LayoutGrid, AlertCircle, Check } from "lucide-react";
 
 type Tab = "pnl" | "receipts" | "menu";
 
@@ -575,19 +576,10 @@ export default function AdminDashboardPage() {
               disabled={isRefreshing}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-white hover:bg-stone-50 text-ink transition-colors disabled:opacity-50 shadow-xs"
             >
-              <svg
+              <RefreshCw
                 className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-accent" : "text-ink-muted"}`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                />
-              </svg>
+                aria-hidden="true"
+              />
               <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
             </button>
 
@@ -617,9 +609,7 @@ export default function AdminDashboardPage() {
                 : "border-transparent text-ink-muted hover:text-ink"
             }`}
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
+            <Layout className="w-4 h-4" aria-hidden="true" />
             <span>Daily P&amp;L &amp; Expenses</span>
           </button>
 
@@ -631,9 +621,7 @@ export default function AdminDashboardPage() {
                 : "border-transparent text-ink-muted hover:text-ink"
             }`}
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
+            <Receipt className="w-4 h-4" aria-hidden="true" />
             <span>Live Receipts &amp; Audit Trail</span>
             {receipts.length > 0 && (
               <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
@@ -650,9 +638,7 @@ export default function AdminDashboardPage() {
                 : "border-transparent text-ink-muted hover:text-ink"
             }`}
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-            </svg>
+            <LayoutGrid className="w-4 h-4" aria-hidden="true" />
             <span>Menu &amp; Pricing Controller</span>
             <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
               {menuItems.length}
@@ -667,9 +653,7 @@ export default function AdminDashboardPage() {
         {error && (
           <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2">
-              <svg className="w-5 h-5 text-rose-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+              <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
             <button onClick={() => setError(null)} className="text-rose-500 hover:text-rose-700 font-bold ml-4">
@@ -681,9 +665,7 @@ export default function AdminDashboardPage() {
         {successMessage && (
           <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2">
-              <svg className="w-5 h-5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
+              <Check className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
               <span>{successMessage}</span>
             </div>
             <button onClick={() => setSuccessMessage(null)} className="text-emerald-500 hover:text-emerald-700 font-bold ml-4">

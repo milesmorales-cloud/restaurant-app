@@ -3,6 +3,7 @@
 import { formatPrice, resolveImageUrl } from "@/lib/api";
 import type { MenuItem } from "@/types/api";
 import { useCart } from "@/context/CartContext";
+import { Minus, Plus } from "lucide-react";
 
 interface DishCardProps {
   item: MenuItem;
@@ -84,9 +85,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
               className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink active:scale-[0.95] transition-transform duration-100"
               aria-label={`Decrease quantity of ${item.name}`}
             >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
-              </svg>
+              <Minus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
             <span className="font-display tabular-nums font-medium text-ink w-8 text-center">{quantity}</span>
             <button
@@ -94,9 +93,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
               className="w-7 h-7 rounded-full border border-border flex items-center justify-center hover:bg-stone-100 transition-colors text-ink active:scale-[0.95] transition-transform duration-100"
               aria-label={`Increase quantity of ${item.name}`}
             >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -131,9 +128,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
                 className="flex-1 h-10 rounded-lg border border-border flex items-center justify-center hover:bg-stone-100 disabled:opacity-50 transition-colors text-ink font-medium active:scale-[0.95] transition-transform duration-100"
                 aria-label={`Remove ${item.name} from order`}
               >
-                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
-                </svg>
+                <Minus className="w-4 h-4 mr-1" aria-hidden="true" />
                 Remove
               </button>
               <button
@@ -143,9 +138,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
                 aria-label={`Add another ${item.name}`}
               >
                 Add Another
-                <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
+                <Plus className="w-4 h-4 ml-1" aria-hidden="true" />
               </button>
             </div>
           ) : (

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { MapPin, Clock } from "lucide-react";
 
 export function VisitUsBand() {
   return (
@@ -29,9 +30,7 @@ export function VisitUsBand() {
                 {/* Hours */}
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-ink mb-3 flex items-center gap-2">
-                    <svg className="w-4 h-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
+                    <Clock className="w-4 h-4 text-accent" aria-hidden="true" />
                     Hours of Service
                   </h3>
                   <ul className="space-y-2 text-sm text-ink-muted">
@@ -53,10 +52,7 @@ export function VisitUsBand() {
                 {/* Location & Contact */}
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-ink mb-3 flex items-center gap-2">
-                    <svg className="w-4 h-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                    </svg>
+                    <MapPin className="w-4 h-4 text-accent" aria-hidden="true" />
                     Location & Valet
                   </h3>
                   <address className="not-italic text-sm text-ink-muted space-y-1">
