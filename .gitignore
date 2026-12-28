@@ -10,3 +10,6 @@ frontend/out/
 .DS_Store
 backend/uploads/
 !backend/uploads/menu/.gitkeep
+
+# Local SQLite databases
+backend/test.db
