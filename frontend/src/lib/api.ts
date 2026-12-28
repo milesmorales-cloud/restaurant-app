@@ -220,7 +220,7 @@ export async function fetchCounterOrders(status?: string): Promise<CounterOrder[
   });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("counterman");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch orders" }));
@@ -282,7 +282,7 @@ export async function fetchCounterReservations(date?: string): Promise<CounterRe
   });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("counterman");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch reservations" }));
@@ -315,7 +315,7 @@ export async function approveReservation(id: number): Promise<Reservation> {
   });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("counterman");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to approve reservation" }));
@@ -332,7 +332,7 @@ export async function declineReservation(id: number, reason?: string): Promise<R
   });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("counterman");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to decline reservation" }));
@@ -351,7 +351,7 @@ export async function fetchAdminFinanceSummary(date?: string): Promise<FinanceSu
   const res = await fetch(url.toString(), { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch finance summary" }));
@@ -366,7 +366,7 @@ export async function fetchAdminExpenses(date?: string): Promise<DailyExpenseIte
   const res = await fetch(url.toString(), { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch expenses" }));
@@ -406,7 +406,7 @@ export async function fetchAdminReceipts(date?: string): Promise<AdminReceipt[]>
   const res = await fetch(url.toString(), { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch receipts" }));
@@ -421,7 +421,7 @@ export async function fetchAdminAuditLogs(limit: number = 50): Promise<AdminAudi
   const res = await fetch(url.toString(), { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch audit logs" }));
@@ -434,7 +434,7 @@ export async function fetchAdminCategories(): Promise<AdminCategory[]> {
   const res = await fetch(`${API_BASE}/api/admin/categories`, { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch categories" }));
@@ -473,7 +473,7 @@ export async function fetchAdminMenuItems(): Promise<AdminMenuItem[]> {
   const res = await fetch(`${API_BASE}/api/admin/menu/items`, { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch menu items" }));
@@ -526,7 +526,7 @@ export async function uploadMenuImage(file: File): Promise<ImageUploadResponse> 
   });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to upload image" }));
@@ -539,7 +539,7 @@ export async function fetchAdminMenu(): Promise<AdminMenuItem[]> {
   const res = await fetch(`${API_BASE}/api/admin/menu`, { headers: getAuthHeader("admin") });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch admin menu" }));
@@ -555,7 +555,7 @@ export async function deleteAdminCategory(id: number): Promise<{ message: string
   });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to delete category" }));
@@ -571,7 +571,7 @@ export async function deleteAdminMenuItem(id: number): Promise<{ message: string
   });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("admin");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to delete menu item" }));
@@ -589,7 +589,7 @@ export async function fetchCounterMenu(): Promise<CounterMenuItemOut[]> {
   const res = await fetch(`${API_BASE}/api/counter/menu`, { headers: getAuthHeader("counterman") });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("counterman");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to fetch counter menu" }));
@@ -610,7 +610,7 @@ export async function toggleCounterItemAvailability(
   });
   if (!res.ok) {
     if (res.status === 401) {
-      clearStaffAuth();
+      clearStaffAuth("counterman");
       throw new Error("Session expired. Please log in again.");
     }
     const err = await res.json().catch(() => ({ detail: "Failed to toggle availability" }));
