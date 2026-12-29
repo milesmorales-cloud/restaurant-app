@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { fetchOrder, cancelOrder, submitOrderFeedback } from "@/lib/api";
 import { formatPrice } from "@/lib/api";
+import { useCurrency } from "@/context/CurrencyContext";
 import { OrderOut, OrderType } from "@/types/api";
 import { Button } from "glisse";
 import Link from "next/link";
@@ -77,6 +78,7 @@ export default function OrderDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCancelling, setIsCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { formatPrice: formatForeign, isForeign } = useCurrency();
 
   // Initial load
   useEffect(() => {
@@ -461,9 +463,21 @@ export default function OrderDetailPage() {
 
           <div className="mt-6 pt-4 border-t border-border flex items-center justify-between">
             <span className="font-display text-lg font-medium text-ink">Total</span>
-            <span className="font-display tabular-nums text-2xl font-bold text-accent">
-              {formatPrice(order.total_cents, order.currency)}
-            </span>
+            <div className="flex items-baseline gap-1">
+              {isForeign ? (
+                <span className="text-accent font-display tabular-nums font-bold text-lg">
+                  ~{formatForeign(order.total_cents)}
+                </span>
+              ) : null}
+              <span className="font-display tabular-nums text-2xl font-bold text-accent">
+                {formatPrice(order.total_cents, "TZS")}
+              </span>
+              {isForeign && (
+                <span className="text-[10px] text-ink-muted/60 uppercase tracking-wide mt-0.5">
+                  Billed in TZS
+                </span>
+              )}
+            </div>
           </div>
         </section>
 

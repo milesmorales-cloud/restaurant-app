@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.config import settings
 from app.db import get_db
-from app.routers import menu, reservations, orders, auth, counter, admin
+from app.routers import menu, reservations, orders, auth, counter, admin, currency
 
 # Ensure uploads/menu directory exists
 UPLOAD_DIR = Path(__file__).parent.parent / "uploads" / "menu"
@@ -43,3 +43,4 @@ app.include_router(orders.router)
 app.include_router(auth.router)
 app.include_router(counter.router)
 app.include_router(admin.router)
+app.include_router(currency.router)

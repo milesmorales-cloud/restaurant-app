@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCart } from "@/context/CartContext";
+import { useCurrency } from "@/context/CurrencyContext";
 import { createOrder } from "@/lib/api";
 import { formatPrice } from "@/lib/api";
 import { Button } from "glisse";
@@ -28,6 +29,7 @@ function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { items, clearCart, getSubtotal, reservationId: cartReservationId, setReservationId } = useCart();
+  const { formatPrice: formatForeign, isForeign } = useCurrency();
 
   const [orderType, setOrderType] = useState<OrderType>(() => getInitialOrderType(searchParams, cartReservationId));
   const [customerName, setCustomerName] = useState("");
@@ -116,7 +118,7 @@ function CheckoutContent() {
   }
 
   const subtotal = getSubtotal();
-  const currency = items[0]?.currency || "TZS";
+  const totalCents = subtotal + Math.round(subtotal * 0.1) + Math.round(subtotal * 0.18);
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
@@ -281,7 +283,7 @@ function CheckoutContent() {
             onClick={handleSubmit}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Placing Order..." : `Place Order — ${formatPrice(subtotal, currency)}`}
+            {isSubmitting ? "Placing Order..." : `Place Order — ${formatPrice(subtotal, "TZS")}`}
           </Button>
         </div>
 
@@ -308,26 +310,38 @@ function CheckoutContent() {
               <div className="flex justify-between text-sm">
                 <span className="text-ink-muted">Subtotal</span>
                 <span className="font-display tabular-nums font-medium text-ink">
-                  {formatPrice(subtotal, currency)}
+                  {formatPrice(subtotal, "TZS")}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-ink font-medium">Service Fee (10%)</span>
                 <span className="font-display tabular-nums font-medium text-ink">
-                  {formatPrice(Math.round(subtotal * 0.1), currency)}
+                  {formatPrice(Math.round(subtotal * 0.1), "TZS")}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-ink font-medium">Estimated Tax (18%)</span>
                 <span className="font-display tabular-nums font-medium text-ink">
-                  {formatPrice(Math.round(subtotal * 0.18), currency)}
+                  {formatPrice(Math.round(subtotal * 0.18), "TZS")}
                 </span>
               </div>
               <div className="flex justify-between border-t border-border pt-2">
                 <span className="font-medium text-ink">Total</span>
-                <span className="font-display tabular-nums font-bold text-accent text-lg">
-                  {formatPrice(subtotal + Math.round(subtotal * 0.1) + Math.round(subtotal * 0.18), currency)}
-                </span>
+                <div className="flex items-baseline gap-1">
+                  {isForeign ? (
+                    <span className="font-display tabular-nums font-bold text-accent text-lg">
+                      ~{formatForeign(totalCents)}
+                    </span>
+                  ) : null}
+                  <span className="font-display tabular-nums font-bold text-accent text-lg">
+                    {formatPrice(totalCents, "TZS")}
+                  </span>
+                  {isForeign && (
+                    <span className="text-[10px] text-ink-muted/60 uppercase tracking-wide mt-0.5">
+                      Billed in TZS
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
             <p className="mt-4 text-xs text-ink-muted text-center">

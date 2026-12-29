@@ -1,6 +1,7 @@
 "use client";
 
-import { formatPrice, resolveImageUrl } from "@/lib/api";
+import { resolveImageUrl } from "@/lib/api";
+import { useCurrency } from "@/context/CurrencyContext";
 import type { MenuItem } from "@/types/api";
 import { useCart } from "@/context/CartContext";
 import { Minus, Plus } from "lucide-react";
@@ -44,6 +45,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
   const quantity = cartItem?.quantity || 0;
   const isInCart = quantity > 0;
   const isUnavailable = !item.is_available;
+  const { formatPrice } = useCurrency();
 
   const handleAdd = () => {
     if (isUnavailable) return;
@@ -104,7 +106,7 @@ export function DishCard({ item, categorySlug }: DishCardProps) {
             {item.name}
           </h3>
           <span className={`font-display tabular-nums text-lg font-medium whitespace-nowrap ${isUnavailable ? "text-ink-muted" : "text-accent"}`}>
-            {formatPrice(item.price_cents, item.currency)}
+            {formatPrice(item.price_cents)}
           </span>
         </div>
         {item.dietary_tags.length > 0 && (

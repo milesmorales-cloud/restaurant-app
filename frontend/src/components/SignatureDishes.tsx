@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { formatPrice, resolveImageUrl, fetchMenu } from "@/lib/api";
+import { resolveImageUrl, fetchMenu } from "@/lib/api";
+import { useCurrency } from "@/context/CurrencyContext";
 import type { MenuItem } from "@/types/api";
 
 const FALLBACK_DISHES: (MenuItem & { description?: string; fallbackImage: string })[] = [
@@ -66,6 +67,7 @@ interface SignatureDishesProps {
 }
 
 export function SignatureDishes({ initialDishes }: SignatureDishesProps) {
+  const { formatPrice } = useCurrency();
   const [dishes, setDishes] = useState<(MenuItem & { description?: string; fallbackImage?: string })[]>(
     initialDishes && initialDishes.length > 0 ? initialDishes : FALLBACK_DISHES
   );
@@ -175,7 +177,7 @@ export function SignatureDishes({ initialDishes }: SignatureDishesProps) {
 
                 <div className="mt-5 pt-4 border-t border-border/80 flex items-center justify-between">
                   <span className="font-sans font-semibold text-base text-ink tabular-nums">
-                    {formatPrice(dish.price_cents, dish.currency || "TZS")}
+                    {formatPrice(dish.price_cents)}
                   </span>
                   <Link
                     href="/menu"

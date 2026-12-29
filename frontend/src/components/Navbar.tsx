@@ -3,7 +3,57 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Globe, ChevronDown, Check } from "lucide-react";
+import { useCurrency } from "@/context/CurrencyContext";
 import { CartButton } from "@/components/CartDrawer";
+
+function CurrencySwitcher({ isTransparent }: { isTransparent: boolean }) {
+  const { currency, setCurrency, supportedCurrencies } = useCurrency();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="relative" role="region" aria-label="Currency">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+          isTransparent
+            ? "text-white hover:bg-white/10"
+            : "text-ink hover:bg-stone-200/60"
+        }`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`Current currency ${currency}`}
+      >
+        <Globe className="w-4 h-4" aria-hidden="true" />
+        <span>{currency}</span>
+        <ChevronDown className="w-3 h-3" aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="absolute right-0 mt-1.5 w-20 rounded-xl border border-border bg-[#FFFDF9]/95 backdrop-blur-xl shadow-lg py-1 z-50">
+          {supportedCurrencies.map((code) => (
+            <button
+              key={code}
+              onClick={() => {
+                setCurrency(code);
+                setOpen(false);
+              }}
+              className={`flex items-center gap-2 w-full px-3 py-1.5 text-xs transition-colors ${
+                code === currency
+                  ? "bg-accent text-white"
+                  : "text-ink hover:bg-stone-100"
+              }`}
+            >
+              {code === currency && (
+                <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+              )}
+              <span className="font-display tabular-nums">{code}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function Navbar() {
   const pathname = usePathname();
@@ -67,6 +117,7 @@ export function Navbar() {
         >
           Reserve
         </Link>
+        <CurrencySwitcher isTransparent={isTransparent} />
         <CartButton
           className={
             isTransparent

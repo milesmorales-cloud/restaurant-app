@@ -3,7 +3,8 @@
 import { useEffect, useCallback, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useCart } from "@/context/CartContext";
-import { formatPrice, resolveImageUrl } from "@/lib/api";
+import { useCurrency } from "@/context/CurrencyContext";
+import { resolveImageUrl } from "@/lib/api";
 import Link from "next/link";
 import { X, Minus, Plus, ShoppingCart } from "lucide-react";
 
@@ -16,6 +17,7 @@ const emptySubscribe = () => () => {};
 export function CartDrawer({ onClose }: CartDrawerProps = {}) {
   const { items, removeItem, updateQuantity, getSubtotal, isCartOpen, closeCart } = useCart();
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const { formatPrice } = useCurrency();
 
   const handleClose = useCallback(() => {
     closeCart();
@@ -85,7 +87,7 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
               <div className="flex-1 min-w-0">
                 <h3 className="font-medium text-ink truncate">{item.name}</h3>
                 <p className="text-sm text-ink-muted font-display tabular-nums">
-                  {formatPrice(item.price_cents, item.currency)} each
+                  {formatPrice(item.price_cents)} each
                 </p>
                 <div className="flex items-center gap-3 mt-2">
                   <button
@@ -113,7 +115,7 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
               </div>
               <div className="text-right">
                 <p className="font-display tabular-nums font-medium text-accent">
-                  {formatPrice(item.price_cents * item.quantity, item.currency)}
+                  {formatPrice(item.price_cents * item.quantity)}
                 </p>
               </div>
             </div>
@@ -124,7 +126,7 @@ export function CartDrawer({ onClose }: CartDrawerProps = {}) {
           <div className="flex justify-between text-sm">
             <span className="text-ink-muted">Subtotal</span>
             <span className="font-display tabular-nums font-medium text-ink">
-              {formatPrice(getSubtotal(), items[0]?.currency || "TZS")}
+              {formatPrice(getSubtotal())}
             </span>
           </div>
           <p className="text-xs text-ink-muted text-center">

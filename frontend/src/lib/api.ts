@@ -17,6 +17,7 @@ import {
   ToggleAvailabilityRequest,
   OrderFeedbackOut,
   CounterFeedbackOut,
+  CurrencyRatesResponse,
   Reservation,
   DeclineReservationRequest,
 } from "@/types/api";
@@ -29,6 +30,12 @@ export const formatPrice = (cents: number, currency: string = "TZS") => {
     currency: currency,
   }).format(cents / 100);
 };
+
+export async function fetchCurrencyRates(): Promise<CurrencyRatesResponse> {
+  const res = await fetch(`${API_BASE}/api/currency/rates`);
+  if (!res.ok) throw new Error(`Failed to fetch currency rates (HTTP ${res.status})`);
+  return res.json();
+}
 
 export const formatEatTime = (isoString: string) => {
   return new Date(isoString).toLocaleTimeString("en-TZ", {

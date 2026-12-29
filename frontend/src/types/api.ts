@@ -327,3 +327,37 @@ export interface CounterFeedbackOut {
   acknowledged_at?: string | null;
   acknowledged_by?: string | null;
 }
+
+// ==========================================
+// Multi-currency display (customer-facing only)
+// TZS (price_cents) remains the single source of truth.
+// ==========================================
+
+export type SupportedCurrency = "TZS" | "USD" | "EUR" | "GBP" | "KES" | "ZAR";
+
+export const SUPPORTED_CURRENCIES: SupportedCurrency[] = [
+  "TZS",
+  "USD",
+  "EUR",
+  "GBP",
+  "KES",
+  "ZAR",
+];
+
+export interface CurrencyRatesResponse {
+  base: string;
+  rates: Record<string, number>;
+  updated_at: string;
+  source: string;
+  is_fallback: boolean;
+}
+
+export interface CurrencyContextValue {
+  currency: SupportedCurrency;
+  setCurrency: (code: SupportedCurrency) => void;
+  supportedCurrencies: SupportedCurrency[];
+  formatPrice: (cents: number) => string;
+  isForeign: boolean;
+  rates: Record<string, number>;
+  isLoading: boolean;
+}
