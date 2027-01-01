@@ -1,12 +1,16 @@
 """Counterman service layer."""
-from datetime import datetime, date, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from typing import List, Optional
-from sqlalchemy.orm import Session
-from sqlalchemy import select, func
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from fastapi import HTTPException, status
 
 from app.models.restaurant import (
-    MenuItem, Reservation, RestaurantTable, User, Receipt, AuditLog, Category
+    MenuItem, Reservation, RestaurantTable, User, Receipt, ReceiptCounter, AuditLog, Category
 )
 from app.models.order import Order, OrderItem
 from app.models.feedback import OrderFeedback
@@ -17,16 +21,39 @@ from app.schemas.counter import (
 )
 
 
+try:
+    _EAT_TZ = ZoneInfo("Africa/Dar_es_Salaam")
+except Exception:  # pragma: no cover - fallback for environments without tzdata
+    _EAT_TZ = timezone(timedelta(hours=3))
+
+
 def _generate_receipt_number(db: Session) -> str:
-    """Generate unique receipt number like RCP-YYYYMMDD-0001."""
-    today = datetime.now(timezone.utc).strftime("%Y%m%d")
-    count = db.execute(
-        select(func.count(Receipt.id)).where(
-            Receipt.receipt_number.like(f"RCP-{today}-%")
+    """Atomically allocate the next receipt number for the current EAT day."""
+    day_key = datetime.now(_EAT_TZ).date()
+
+    if db.get_bind().dialect.name == "postgresql":
+        stmt = (
+            postgres_insert(ReceiptCounter)
+            .values(day_key=day_key, last_seq=1)
+            .on_conflict_do_update(
+                index_elements=[ReceiptCounter.day_key],
+                set_={"last_seq": ReceiptCounter.last_seq + 1},
+            )
+            .returning(ReceiptCounter.last_seq)
         )
-    ).scalar() or 0
-    sequence = count + 1
-    return f"RCP-{today}-{sequence:04d}"
+    else:
+        stmt = (
+            sqlite_insert(ReceiptCounter)
+            .values(day_key=day_key, last_seq=1)
+            .on_conflict_do_update(
+                index_elements=[ReceiptCounter.day_key],
+                set_={"last_seq": ReceiptCounter.last_seq + 1},
+            )
+            .returning(ReceiptCounter.last_seq)
+        )
+
+    sequence = db.execute(stmt).scalar_one()
+    return f"RCP-{day_key:%Y%m%d}-{sequence:04d}"
 
 
 def _order_to_out(db: Session, db_order: Order) -> CounterOrderOut:
@@ -88,7 +115,11 @@ def list_orders(db: Session, status_filter: Optional[str] = None) -> List[Counte
 def confirm_order(db: Session, order_id: int, request: ConfirmOrderRequest, current_user: User) -> CounterOrderOut:
     """Confirm a pending order, set ETA, create receipt, and audit log."""
     db_order = db.execute(
-        select(Order).where(Order.id == order_id)
+        select(Order)
+        .where(Order.id == order_id)
+        .options(selectinload(Order.items))
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
     if not db_order:
@@ -146,7 +177,11 @@ def confirm_order(db: Session, order_id: int, request: ConfirmOrderRequest, curr
 def update_order_status(db: Session, order_id: int, request: StatusUpdateRequest, current_user: User) -> CounterOrderOut:
     """Update order kitchen status with valid transitions."""
     db_order = db.execute(
-        select(Order).where(Order.id == order_id)
+        select(Order)
+        .where(Order.id == order_id)
+        .options(selectinload(Order.items))
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
     if not db_order:
@@ -195,7 +230,11 @@ def update_order_status(db: Session, order_id: int, request: StatusUpdateRequest
 def void_order(db: Session, order_id: int, request: VoidOrderRequest, current_user: User) -> CounterOrderOut:
     """Void an order (cancel with reason), preserves receipt, writes audit log."""
     db_order = db.execute(
-        select(Order).where(Order.id == order_id)
+        select(Order)
+        .where(Order.id == order_id)
+        .options(selectinload(Order.items))
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
     if not db_order:

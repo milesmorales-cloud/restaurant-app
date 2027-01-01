@@ -1,10 +1,11 @@
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import List
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -171,6 +172,13 @@ class Receipt(Base):
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     confirmed_by: Mapped["User"] = relationship(back_populates="confirmed_receipts")
+
+
+class ReceiptCounter(Base):
+    __tablename__ = "receipt_counters"
+
+    day_key: Mapped[date] = mapped_column(Date, primary_key=True)
+    last_seq: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class AuditLog(Base):

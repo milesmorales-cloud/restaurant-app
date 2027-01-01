@@ -208,15 +208,31 @@ def get_order(db: Session, order_id: int) -> Optional[OrderOut]:
 
 def cancel_order(db: Session, order_id: int) -> bool:
     """
-    Cancel an order.
-    Returns True if successful, False if not found.
+    Cancel a pending order under a row lock.
+    Returns True if successful (or already cancelled), False if not found.
+    Raises HTTPException(400) when the order is not cancellable.
     """
     db_order = db.execute(
-        select(Order).where(Order.id == order_id)
+        select(Order)
+        .where(Order.id == order_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
     if not db_order:
         return False
+
+    if db_order.status == "cancelled":
+        return True
+
+    if db_order.status != "pending":
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Cannot cancel order with status '{db_order.status}'. "
+                "Only pending orders can be cancelled."
+            ),
+        )
 
     db_order.status = "cancelled"
     if not db_order.void_reason:

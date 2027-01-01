@@ -1,8 +1,9 @@
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import select, and_, or_
 from sqlalchemy.exc import IntegrityError
+from fastapi import HTTPException
 from app.models.restaurant import Reservation, RestaurantTable, AuditLog, User
 
 
@@ -196,17 +197,29 @@ def create_reservation(
 
 def cancel_reservation(db: Session, reservation_id: int) -> bool:
     """
-    Cancel a reservation and free its slot.
-    Returns True if successful, False if not found.
+    Cancel a pending reservation under a row lock and free its slot.
+    Returns True if successful (or already cancelled), False if not found.
+    Raises HTTPException(400) when the reservation is not cancellable.
     """
-    from app.models.restaurant import Reservation
-
     db_reservation = db.execute(
-        select(Reservation).where(Reservation.id == reservation_id)
-    ).scalar_one()
+        select(Reservation)
+        .where(Reservation.id == reservation_id)
+        .options(selectinload(Reservation.table))
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
 
     if not db_reservation:
         return False
+
+    if db_reservation.status == "cancelled":
+        return True
+
+    if db_reservation.status != "pending":
+        raise HTTPException(
+            status_code=400,
+            detail="Only pending reservations can be cancelled",
+        )
 
     db_reservation.status = "cancelled"
     db.commit()
@@ -267,14 +280,21 @@ def approve_reservation(db: Session, reservation_id: int, actor: User) -> Option
     Returns the updated reservation dict or None if not found.
     """
     db_reservation = db.execute(
-        select(Reservation).where(Reservation.id == reservation_id)
+        select(Reservation)
+        .where(Reservation.id == reservation_id)
+        .options(selectinload(Reservation.table))
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
     if not db_reservation:
         return None
 
     if db_reservation.status != "pending":
-        raise Exception("400 Bad Request: Only pending reservations can be approved")
+        raise HTTPException(
+            status_code=400,
+            detail="Only pending reservations can be approved",
+        )
 
     db_reservation.status = "confirmed"
 
@@ -288,7 +308,15 @@ def approve_reservation(db: Session, reservation_id: int, actor: User) -> Option
     )
     db.add(audit)
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Reservation slot conflicts with another reservation",
+        )
+
     db.refresh(db_reservation)
 
     return {
@@ -317,14 +345,21 @@ def decline_reservation(db: Session, reservation_id: int, actor: User, reason: O
     from app.services.reservation_service import compute_available_slots
 
     db_reservation = db.execute(
-        select(Reservation).where(Reservation.id == reservation_id)
+        select(Reservation)
+        .where(Reservation.id == reservation_id)
+        .options(selectinload(Reservation.table))
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
     if not db_reservation:
         return None
 
     if db_reservation.status != "pending":
-        raise Exception("400 Bad Request: Only pending reservations can be declined")
+        raise HTTPException(
+            status_code=400,
+            detail="Only pending reservations can be declined",
+        )
 
     # Store decline reason
     db_reservation.status = "cancelled"
