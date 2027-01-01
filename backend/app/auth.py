@@ -15,6 +15,10 @@ from app.models.restaurant import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
+# Verified against when the username is unknown, so both cases cost one bcrypt
+# check. Its cost factor (12) must match bcrypt.gensalt() in hash_password.
+DUMMY_PASSWORD_HASH = "$2b$12$1nuDvzFmv57uqN.UyYD4teAK6fnBwy9SsLTA3yTz/hjhIOFIb96da"
+
 
 def hash_password(password: str) -> str:
     """Return a bcrypt hash of *password*."""
@@ -22,8 +26,14 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(plain_password: str, password_hash: str) -> bool:
-    """Check *plain_password* against *password_hash*."""
-    return bcrypt.checkpw(plain_password.encode("utf-8"), password_hash.encode("utf-8"))
+    """Check *plain_password* against *password_hash*.
+
+    Returns False where bcrypt raises ValueError, e.g. over 72 UTF-8 bytes.
+    """
+    try:
+        return bcrypt.checkpw(plain_password.encode("utf-8"), password_hash.encode("utf-8"))
+    except ValueError:
+        return False
 
 
 def create_access_token(data: dict) -> str:

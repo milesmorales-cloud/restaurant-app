@@ -1,4 +1,4 @@
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_JWT_SECRET_BYTES = 32
@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3001"
     jwt_secret_key: str
     jwt_expire_minutes: int = 480
+    login_rate_window_minutes: int = Field(15, gt=0)
+    login_max_attempts_ip_user: int = Field(5, gt=0)
+    login_max_attempts_ip: int = Field(20, gt=0)
+    login_max_attempts_user: int = Field(50, gt=0)
 
     model_config = SettingsConfigDict(
         env_file="../.env",

@@ -1,7 +1,13 @@
 """Authentication tests."""
+from datetime import datetime, timedelta, timezone
+
 import pytest
+from fastapi.testclient import TestClient
+
+from app.auth import DUMMY_PASSWORD_HASH, hash_password, verify_password
+from app.main import app
+from app.models import LoginAttempt
 from app.models.restaurant import User
-from app.auth import hash_password
 
 
 def test_login_success(client, db_session):
@@ -131,3 +137,148 @@ def test_counterman_cannot_access_admin_only(client, db_session):
     # Test that require_role('admin') would reject counterman
     # This is tested by the dependency, we can verify via a known admin-only endpoint
     # For now this test documents the expected behavior
+
+# --- Brute-force protection -------------------------------------------------
+
+PASSWORD = "correct-horse"
+
+
+def _add_user(db_session, username="staff", is_active=True):
+    db_session.add(User(
+        username=username,
+        password_hash=hash_password(PASSWORD),
+        role="admin",
+        is_active=is_active,
+    ))
+    db_session.commit()
+
+
+def _login(client, username="staff", password="wrong"):
+    return client.post("/api/auth/login", json={"username": username, "password": password})
+
+
+def _seed_failures(db_session, count, ip="testclient", username="staff", age_minutes=1):
+    at = datetime.now(timezone.utc) - timedelta(minutes=age_minutes)
+    db_session.add_all(
+        LoginAttempt(ip_address=ip, username=username, attempted_at=at) for _ in range(count)
+    )
+    db_session.commit()
+
+
+@pytest.fixture
+def verify_calls(monkeypatch):
+    """Record the hash passed to each password check made by the login route."""
+    calls = []
+
+    def spy(password, password_hash):
+        calls.append(password_hash)
+        return verify_password(password, password_hash)
+
+    monkeypatch.setattr("app.routers.auth.verify_password", spy)
+    return calls
+
+
+@pytest.mark.parametrize("password", ["a" * 73, "\u00e9" * 37])
+@pytest.mark.parametrize("username", ["staff", "ghost"])
+def test_oversized_password_returns_401(client, db_session, username, password):
+    _add_user(db_session)
+
+    response = _login(client, username, password)
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect username or password"
+
+
+def test_unknown_user_is_checked_against_dummy_hash(client, verify_calls):
+    assert _login(client, "ghost").status_code == 401
+    assert verify_calls == [DUMMY_PASSWORD_HASH]
+
+
+def test_sixth_attempt_is_blocked_before_password_check(client, db_session, verify_calls):
+    _add_user(db_session)
+    for _ in range(5):
+        assert _login(client).status_code == 401
+
+    response = _login(client, password=PASSWORD)
+
+    assert response.status_code == 429
+    assert response.json()["detail"] == "Too many login attempts. Please try again later."
+    assert 1 <= int(response.headers["Retry-After"]) <= 15 * 60
+    assert len(verify_calls) == 5
+    assert db_session.query(LoginAttempt).count() == 5
+
+
+def test_retry_after_counts_down_from_blocking_attempt(client, db_session):
+    _seed_failures(db_session, 5, age_minutes=10)
+
+    response = _login(client)
+
+    assert response.status_code == 429
+    assert 290 <= int(response.headers["Retry-After"]) <= 300
+
+
+def test_ip_limit_across_usernames(client):
+    for number in range(20):
+        assert _login(client, f"user{number}").status_code == 401
+
+    assert _login(client, "another").status_code == 429
+
+
+def test_username_limit_across_ips(db_session, client):
+    _add_user(db_session)
+    for number in range(50):
+        other = TestClient(app, client=(f"10.0.0.{number}", 50000))
+        assert _login(other).status_code == 401
+
+    assert _login(client, password=PASSWORD).status_code == 429
+
+
+def test_forwarded_header_does_not_change_client_ip(client, db_session):
+    _seed_failures(db_session, 5)
+
+    response = client.post(
+        "/api/auth/login",
+        json={"username": "staff", "password": "wrong"},
+        headers={"X-Forwarded-For": "203.0.113.9"},
+    )
+
+    assert response.status_code == 429
+
+
+def test_expired_attempts_do_not_block(client, db_session):
+    _add_user(db_session)
+    _seed_failures(db_session, 50, age_minutes=16)
+
+    assert _login(client, password=PASSWORD).status_code == 200
+
+
+def test_attempts_older_than_a_day_are_purged(client, db_session):
+    _seed_failures(db_session, 3, username="old", age_minutes=25 * 60)
+
+    _login(client)
+
+    assert db_session.query(LoginAttempt).filter_by(username="old").count() == 0
+
+
+def test_success_clears_failures_for_ip_and_username(client, db_session):
+    _add_user(db_session)
+    _seed_failures(db_session, 4)
+    _seed_failures(db_session, 2, ip="10.0.0.1")
+    _seed_failures(db_session, 2, username="other")
+
+    assert _login(client, password=PASSWORD).status_code == 200
+
+    rows = db_session.query(LoginAttempt)
+    assert rows.filter_by(ip_address="testclient", username="staff", succeeded=False).count() == 0
+    assert rows.filter_by(ip_address="testclient", username="staff", succeeded=True).count() == 1
+    assert rows.filter_by(succeeded=False).count() == 4
+
+
+def test_passwords_are_never_logged(client, db_session, caplog):
+    _add_user(db_session)
+    for _ in range(6):
+        _login(client, password="s3cret-guess")
+
+    assert "Failed login" in caplog.text
+    assert "rate limited" in caplog.text
+    assert "s3cret-guess" not in caplog.text
