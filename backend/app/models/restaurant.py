@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -103,6 +104,8 @@ class Reservation(Base):
     __table_args__ = (
         CheckConstraint("party_size > 0", name="ck_party_size_positive"),
         CheckConstraint("reservation_end > reservation_start", name="ck_valid_time_window"),
+        CheckConstraint("status IN ('pending', 'confirmed', 'cancelled', 'declined')", name="ck_reservation_status_valid"),
+        Index("ix_reservations_table_start", "table_id", "reservation_start"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -126,6 +129,9 @@ class Reservation(Base):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("role IN ('admin', 'counterman')", name="ck_user_role_valid"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(60), unique=True, nullable=False)
@@ -143,7 +149,10 @@ class User(Base):
 
 class DailyExpense(Base):
     __tablename__ = "daily_expenses"
-    __table_args__ = (CheckConstraint("amount_cents >= 0", name="ck_expense_amount_non_negative"),)
+    __table_args__ = (
+        CheckConstraint("amount_cents >= 0", name="ck_expense_amount_non_negative"),
+        Index("ix_daily_expenses_date", "expense_date"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     expense_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)  # Using DateTime for DATE
@@ -161,11 +170,12 @@ class Receipt(Base):
     __table_args__ = (
         CheckConstraint("total_cents >= 0", name="ck_receipt_total_non_negative"),
         CheckConstraint("total_cost_cents >= 0", name="ck_receipt_cost_non_negative"),
+        Index("ix_receipts_issued_at", "issued_at"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     receipt_number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
-    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), unique=True, nullable=False)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="RESTRICT"), unique=True, nullable=False)
     confirmed_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     total_cost_cents: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -1,4 +1,5 @@
 """Counterman service layer."""
+import logging
 from datetime import date, datetime, timezone, timedelta
 from typing import List, Optional
 from zoneinfo import ZoneInfo
@@ -20,6 +21,21 @@ from app.schemas.counter import (
     VoidOrderRequest, ReservationOut,
     CounterMenuItemOut
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _commit_or_conflict(db: Session) -> None:
+    """Commit, converting IntegrityError into a clean 409 without leaking DB errors."""
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        logger.exception("IntegrityError on commit")
+        raise HTTPException(
+            status_code=409,
+            detail="Conflict: the request violated a database constraint",
+        )
 
 
 try:
@@ -169,7 +185,7 @@ def confirm_order(db: Session, order_id: int, request: ConfirmOrderRequest, curr
     )
     db.add(audit)
 
-    db.commit()
+    _commit_or_conflict(db)
     db.refresh(db_order)
 
     return _order_to_out(db, db_order)
@@ -222,7 +238,7 @@ def update_order_status(db: Session, order_id: int, request: StatusUpdateRequest
     )
     db.add(audit)
 
-    db.commit()
+    _commit_or_conflict(db)
     db.refresh(db_order)
 
     return _order_to_out(db, db_order)
@@ -261,7 +277,7 @@ def void_order(db: Session, order_id: int, request: VoidOrderRequest, current_us
     )
     db.add(audit)
 
-    db.commit()
+    _commit_or_conflict(db)
     db.refresh(db_order)
 
     return _order_to_out(db, db_order)
@@ -383,7 +399,7 @@ def toggle_counter_item_availability(db: Session, item_id: int, is_available: bo
         details=f"Availability changed from {old_availability} to {is_available} for '{item.name}'",
     )
     db.add(audit)
-    db.commit()
+    _commit_or_conflict(db)
     db.refresh(item)
 
     category = db.execute(select(Category).where(Category.id == item.category_id)).scalar_one_or_none()
@@ -448,7 +464,7 @@ def acknowledge_feedback(db: Session, feedback_id: int, current_user: User):
         details=f"Feedback acknowledged for order {fb.order_id}",
     )
     db.add(audit)
-    db.commit()
+    _commit_or_conflict(db)
     db.refresh(fb)
     order = db.execute(select(Order).where(Order.id == fb.order_id)).scalar_one_or_none()
     item_names = []

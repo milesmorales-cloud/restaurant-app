@@ -6,6 +6,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -23,6 +24,7 @@ class Order(Base):
     __tablename__ = "orders"
     __table_args__ = (
         CheckConstraint("total_cents >= 0", name="ck_total_cents_non_negative"),
+        CheckConstraint("length(currency) = 3", name="ck_currency_length"),
         CheckConstraint(
             "order_type IN ('pickup', 'delivery', 'reservation_preorder')",
             name="ck_order_type_valid",
@@ -84,6 +86,7 @@ class OrderItem(Base):
         CheckConstraint("quantity > 0", name="ck_quantity_positive"),
         CheckConstraint("unit_price_cents >= 0", name="ck_unit_price_non_negative"),
         CheckConstraint("line_total_cents >= 0", name="ck_line_total_non_negative"),
+        Index("ix_order_items_order", "order_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

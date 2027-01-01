@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -8,6 +9,21 @@ from app.models.restaurant import MenuItem, Reservation
 from app.models.order import Order, OrderItem
 from app.models.feedback import OrderFeedback
 from app.schemas.order import OrderCreate, OrderCreateOut, OrderOut, OrderItemOut, OrderFeedbackOut, OrderFeedbackCreate
+
+logger = logging.getLogger(__name__)
+
+
+def _commit_or_conflict(db: Session) -> None:
+    """Commit, converting IntegrityError into a clean 409 without leaking DB errors."""
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        logger.exception("IntegrityError on commit")
+        raise HTTPException(
+            status_code=409,
+            detail="Conflict: the request violated a database constraint",
+        )
 
 
 def create_order(db: Session, order_data: OrderCreate) -> OrderCreateOut:
@@ -103,7 +119,7 @@ def create_order(db: Session, order_data: OrderCreate) -> OrderCreateOut:
         )
         db.add(db_item)
 
-    db.commit()
+    _commit_or_conflict(db)
     db.refresh(db_order)
 
     # Build response
