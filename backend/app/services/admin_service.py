@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, date, timezone, timedelta
 from typing import List, Optional, Tuple
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, func, and_
 from fastapi import HTTPException, status, UploadFile
 from pathlib import Path
@@ -569,7 +570,13 @@ def delete_category(db: Session, category_id: int, current_user: User) -> dict:
     )
     db.add(audit)
     db.delete(category)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        import logging
+        logging.exception("category delete failed")
+        raise HTTPException(status_code=409, detail="Category cannot be deleted due to related records")
 
     return {"message": "Category deleted", "id": category_id}
 
@@ -604,6 +611,12 @@ def delete_menu_item(db: Session, item_id: int, current_user: User) -> dict:
     )
     db.add(audit)
     db.delete(item)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        import logging
+        logging.exception("menu item delete failed")
+        raise HTTPException(status_code=409, detail="Menu item cannot be deleted due to related records")
 
     return {"message": "Menu item deleted", "id": item_id}

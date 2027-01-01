@@ -14,6 +14,11 @@ class Settings(BaseSettings):
     login_max_attempts_ip_user: int = Field(5, gt=0)
     login_max_attempts_ip: int = Field(20, gt=0)
     login_max_attempts_user: int = Field(50, gt=0)
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    db_pool_timeout: int = 10
+    db_pool_recycle: int = 1800
+    db_statement_timeout_ms: int = 15000
 
     model_config = SettingsConfigDict(
         env_file="../.env",
