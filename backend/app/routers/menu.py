@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
@@ -8,14 +8,9 @@ from app.db import get_db
 from app.models.restaurant import Category, MenuItem
 from app.schemas.menu import (
     CategoryOut,
-    MenuItemOut,
-    MenuItemCreate,
-    MenuItemUpdate,
 )
 from app.services.menu_service import (
     list_active_categories_with_items,
-    create_menu_item as create_menu_item_service,
-    update_menu_item,
     get_category_by_slug,
 )
 
@@ -42,25 +37,3 @@ def get_categories(db: Session = Depends(get_db)):
         {"id": c.id, "name": c.name, "slug": c.slug}
         for c in categories
     ]}
-
-
-@router.post("/items", response_model=MenuItemOut, status_code=201)
-def create_menu_item_route(
-    item: MenuItemCreate,
-    db: Session = Depends(get_db),
-):
-    """Create a new menu item (admin only)."""
-    return create_menu_item_service(db, item)
-
-
-@router.patch("/items/{item_id}", response_model=MenuItemOut)
-def update_menu_item_route(
-    item_id: int,
-    item_update: MenuItemUpdate,
-    db: Session = Depends(get_db),
-):
-    """Update a menu item (admin only)."""
-    updated = update_menu_item(db, item_id, item_update)
-    if updated is None:
-        raise HTTPException(status_code=404, detail="Menu item not found")
-    return updated
