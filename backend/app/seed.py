@@ -1,4 +1,7 @@
 """Idempotent seed script for restaurant menu, items, tables, and staff users."""
+import os
+import sys
+
 from sqlalchemy import select
 from app.db import SessionLocal
 from app.models.restaurant import Category as CategoryModel
@@ -11,7 +14,41 @@ from app.auth import hash_password
 COST_RATIO = 0.40
 
 
+STAFF_ACCOUNTS = [
+    {"username": "admin", "password_env": "SEED_ADMIN_PASSWORD", "role": "admin"},
+    {"username": "counter", "password_env": "SEED_COUNTER_PASSWORD", "role": "counterman"},
+]
+
+
+def _build_missing_staff(db):
+    """Return unsaved User rows for staff accounts that do not exist yet."""
+    users = []
+    for account in STAFF_ACCOUNTS:
+        if db.execute(select(User).where(User.username == account["username"])).scalar_one_or_none():
+            continue
+        env_name = account["password_env"]
+        password = os.environ.get(env_name)
+        if not password:
+            raise ValueError(
+                f"{env_name} is not set. Export it to create the '{account['username']}' account."
+            )
+        try:
+            password_hash = hash_password(password)
+        except ValueError as exc:
+            raise ValueError(f"{env_name} is invalid: {exc}") from None
+        users.append(User(
+            username=account["username"],
+            password_hash=password_hash,
+            role=account["role"],
+            is_active=True,
+        ))
+    return users
+
+
 def seed(db):
+    # Validate staff passwords before writing anything, so a failure leaves no partial seed
+    new_staff = _build_missing_staff(db)
+
     # Seed categories (idempotent)
     categories_data = [
         {"name": "Starters", "slug": "starters", "display_order": 1},
@@ -82,19 +119,7 @@ def seed(db):
             db.add(RestaurantTableModel(**table_data, is_active=True))
 
     # Seed staff users (idempotent)
-    staff = [
-        {"username": "admin", "password": "admin123", "role": "admin"},
-        {"username": "counter", "password": "counter123", "role": "counterman"},
-    ]
-    for s in staff:
-        existing_user = db.execute(select(User).where(User.username == s["username"])).scalar_one_or_none()
-        if not existing_user:
-            db.add(User(
-                username=s["username"],
-                password_hash=hash_password(s["password"]),
-                role=s["role"],
-                is_active=True,
-            ))
+    db.add_all(new_staff)
 
     db.commit()
 
@@ -102,11 +127,14 @@ def seed(db):
     print(f"Seeded {starter.name}, {main.name}, {drinks.name}, {dessert.name}")
     print(f"Seeded {len(items_data)} menu items")
     print(f"Seeded {len(tables_data)} restaurant tables")
-    print(f"Seeded {len(staff)} staff users")
+    print(f"Seeded {len(new_staff)} new staff users")
 
 
 if __name__ == "__main__":
-    from sqlalchemy import select
     db = SessionLocal()
-    seed(db)
-    db.close()
+    try:
+        seed(db)
+    except ValueError as exc:
+        sys.exit(f"Seed failed: {exc}")
+    finally:
+        db.close()

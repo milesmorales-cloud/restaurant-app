@@ -14,13 +14,13 @@ def test_login_success(client, db_session):
     """Login with correct credentials returns JWT and role."""
     db_session.add(User(
         username="admin",
-        password_hash=hash_password("admin123"),
+        password_hash=hash_password("admin-test-password"),
         role="admin",
         is_active=True,
     ))
     db_session.commit()
 
-    response = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+    response = client.post("/api/auth/login", json={"username": "admin", "password": "admin-test-password"})
     assert response.status_code == 200
     data = response.json()
     assert "access_token" in data
@@ -32,7 +32,7 @@ def test_login_invalid_password(client, db_session):
     """Login with wrong password returns 401."""
     db_session.add(User(
         username="admin",
-        password_hash=hash_password("admin123"),
+        password_hash=hash_password("admin-test-password"),
         role="admin",
         is_active=True,
     ))
@@ -53,13 +53,13 @@ def test_login_inactive_user(client, db_session):
     """Login with inactive user returns 403."""
     db_session.add(User(
         username="inactive",
-        password_hash=hash_password("password"),
+        password_hash=hash_password("unused-test-password"),
         role="admin",
         is_active=False,
     ))
     db_session.commit()
 
-    response = client.post("/api/auth/login", json={"username": "inactive", "password": "password"})
+    response = client.post("/api/auth/login", json={"username": "inactive", "password": "unused-test-password"})
     assert response.status_code == 403
     assert "inactive" in response.json()["detail"].lower()
 
@@ -68,14 +68,14 @@ def test_me_endpoint(client, db_session):
     """GET /api/auth/me returns current user info."""
     db_session.add(User(
         username="counter",
-        password_hash=hash_password("counter123"),
+        password_hash=hash_password("counter-test-password"),
         role="counterman",
         is_active=True,
     ))
     db_session.commit()
 
     # First login to get token
-    login_resp = client.post("/api/auth/login", json={"username": "counter", "password": "counter123"})
+    login_resp = client.post("/api/auth/login", json={"username": "counter", "password": "counter-test-password"})
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
 
@@ -100,13 +100,13 @@ def test_admin_route_guard_allows_admin(client, db_session):
     # First create admin user
     db_session.add(User(
         username="admin",
-        password_hash=hash_password("admin123"),
+        password_hash=hash_password("admin-test-password"),
         role="admin",
         is_active=True,
     ))
     db_session.commit()
 
-    login_resp = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+    login_resp = client.post("/api/auth/login", json={"username": "admin", "password": "admin-test-password"})
     token = login_resp.json()["access_token"]
 
     # Try to access an endpoint - for now just verify token works
@@ -119,13 +119,13 @@ def test_counterman_cannot_access_admin_only(client, db_session):
     """Counterman gets 403 when accessing admin-only route."""
     db_session.add(User(
         username="counter",
-        password_hash=hash_password("counter123"),
+        password_hash=hash_password("counter-test-password"),
         role="counterman",
         is_active=True,
     ))
     db_session.commit()
 
-    login_resp = client.post("/api/auth/login", json={"username": "counter", "password": "counter123"})
+    login_resp = client.post("/api/auth/login", json={"username": "counter", "password": "counter-test-password"})
     token = login_resp.json()["access_token"]
 
     # Test role guard via auth dependency - we'll create a temporary test route

@@ -15,7 +15,7 @@ def _make_unique_slug(base: str, test_name: str) -> str:
 def counter_user(db_session):
     user = User(
         username="counterman1",
-        password_hash=hash_password("counter123"),
+        password_hash=hash_password("counter-test-password"),
         role="counterman",
         is_active=True,
     )
@@ -29,7 +29,7 @@ def counter_user(db_session):
 def admin_user(db_session):
     user = User(
         username="admin1",
-        password_hash=hash_password("admin123"),
+        password_hash=hash_password("admin-test-password"),
         role="admin",
         is_active=True,
     )
@@ -41,7 +41,7 @@ def admin_user(db_session):
 
 @pytest.fixture
 def counter_token(client, counter_user):
-    res = client.post("/api/auth/login", json={"username": "counterman1", "password": "counter123"})
+    res = client.post("/api/auth/login", json={"username": "counterman1", "password": "counter-test-password"})
     return res.json()["access_token"]
 
 
@@ -434,7 +434,7 @@ def test_counter_toggle_availability_admin_also_allowed(client, db_session, admi
     from app.auth import hash_password
 
     # Create admin token
-    admin_res = client.post("/api/auth/login", json={"username": "admin1", "password": "admin123"})
+    admin_res = client.post("/api/auth/login", json={"username": "admin1", "password": "admin-test-password"})
     admin_token = admin_res.json()["access_token"]
 
     category = Category(name="Admin Toggle Cat", slug="admin-toggle-cat", display_order=1, is_active=True)

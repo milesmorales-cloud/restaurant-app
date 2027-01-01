@@ -292,7 +292,7 @@ def _create_counter_user(db_session):
     """Helper to create a counterman user for testing."""
     user = User(
         username="counterman_test",
-        password_hash=hash_password("counter123"),
+        password_hash=hash_password("counter-test-password"),
         role="counterman",
         is_active=True,
     )
@@ -302,7 +302,7 @@ def _create_counter_user(db_session):
     return user
 
 
-def _get_counter_token(client, username="counterman_test", password="counter123"):
+def _get_counter_token(client, username="counterman_test", password="counter-test-password"):
     """Helper to get counterman auth token."""
     res = client.post("/api/auth/login", json={"username": username, "password": password})
     assert res.status_code == 200

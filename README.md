@@ -88,8 +88,14 @@ pip install -r requirements.txt
 # Run migrations
 alembic upgrade head
 
-# Seed menu, tables, and staff accounts (idempotent)
+# Seed menu, tables, and staff accounts (idempotent).
+# Staff passwords are needed only while those accounts do not exist yet.
+# Each `read` waits for you to type a password (hidden), then press Enter.
+read -rsp "Admin password: " SEED_ADMIN_PASSWORD; echo
+read -rsp "Counter password: " SEED_COUNTER_PASSWORD; echo
+export SEED_ADMIN_PASSWORD SEED_COUNTER_PASSWORD
 python -m app.seed
+unset SEED_ADMIN_PASSWORD SEED_COUNTER_PASSWORD
 
 # Start backend server on port 8000
 uvicorn app.main:app --reload --port 8000
@@ -111,12 +117,27 @@ npm run dev
 
 ---
 
-## Demo Staff Credentials
+## Staff Accounts
 
-| Role | Username | Password | Default Portal Route | Capabilities |
+There are no default passwords. You choose them when seeding (see above).
+
+| Role | Username | Password set by | Default Portal Route | Capabilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **Administrator** | `admin` | `admin123` | `/admin` | Daily P&L, expense logging, menu/COGS management, receipt review, full audit log |
-| **Counterman** | `counter` | `counter123` | `/counter` | Live order queue, ETA confirmation, kitchen status workflow, order voiding |
+| **Administrator** | `admin` | `SEED_ADMIN_PASSWORD` | `/admin` | Daily P&L, expense logging, menu/COGS management, receipt review, full audit log |
+| **Counterman** | `counter` | `SEED_COUNTER_PASSWORD` | `/counter` | Live order queue, ETA confirmation, kitchen status workflow, order voiding |
+
+Passwords must be at least 12 characters and at most 72 UTF-8 bytes.
+
+### Changing a password
+
+```bash
+cd backend
+.venv/bin/python -m app.set_password --username admin
+```
+
+The command prompts twice without echoing. For non-interactive use, supply the password in the `NEW_PASSWORD` environment variable.
+
+> **Existing databases:** re-running the seed does not change existing accounts. If yours was seeded with the earlier demo passwords, change both `admin` and `counter` with this command. Sessions already signed in stay valid until their token expires (`JWT_EXPIRE_MINUTES`).
 
 > Note: A subtle "Staff Portal" link is also available in the site footer pointing to `/staff/login`.
 

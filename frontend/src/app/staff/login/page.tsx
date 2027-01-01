@@ -52,12 +52,6 @@ export default function StaffLoginPage() {
     }
   };
 
-  const handleQuickFill = (u: string, p: string) => {
-    setUsername(u);
-    setPassword(p);
-    setError(null);
-  };
-
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md bg-surface-elevated border border-border rounded-xl shadow-xs p-8 sm:p-10">
@@ -129,30 +123,6 @@ export default function StaffLoginPage() {
             {isLoading ? "Signing in..." : "Sign In to Station"}
           </button>
         </form>
-
-        <div className="mt-8 pt-6 border-t border-border/80">
-          <p className="text-xs font-medium text-ink-muted mb-2 text-center">
-            Quick fill demo accounts:
-          </p>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => handleQuickFill("counter", "counter123")}
-              className="px-2.5 py-1.5 rounded-md border border-border bg-surface hover:bg-stone-100 text-ink text-left transition-colors"
-            >
-              <div className="font-semibold text-accent">Counterman</div>
-              <div className="text-ink-muted">counter / counter123</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickFill("admin", "admin123")}
-              className="px-2.5 py-1.5 rounded-md border border-border bg-surface hover:bg-stone-100 text-ink text-left transition-colors"
-            >
-              <div className="font-semibold text-ink">Admin</div>
-              <div className="text-ink-muted">admin / admin123</div>
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

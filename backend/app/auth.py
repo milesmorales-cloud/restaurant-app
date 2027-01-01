@@ -13,6 +13,9 @@ from app.config import settings
 from app.db import get_db
 from app.models.restaurant import User
 
+MIN_PASSWORD_CHARS = 12
+MAX_PASSWORD_BYTES = 72  # bcrypt ignores (4.x) or rejects (5.x) anything longer
+
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 # Verified against when the username is unknown, so both cases cost one bcrypt
@@ -21,8 +24,16 @@ DUMMY_PASSWORD_HASH = "$2b$12$1nuDvzFmv57uqN.UyYD4teAK6fnBwy9SsLTA3yTz/hjhIOFIb9
 
 
 def hash_password(password: str) -> str:
-    """Return a bcrypt hash of *password*."""
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    """Return a bcrypt hash of *password*.
+
+    Raises ValueError if it is shorter than 12 characters or longer than 72 UTF-8 bytes.
+    """
+    if len(password) < MIN_PASSWORD_CHARS:
+        raise ValueError(f"Password must be at least {MIN_PASSWORD_CHARS} characters long.")
+    encoded = password.encode("utf-8")
+    if len(encoded) > MAX_PASSWORD_BYTES:
+        raise ValueError(f"Password must be at most {MAX_PASSWORD_BYTES} bytes when UTF-8 encoded.")
+    return bcrypt.hashpw(encoded, bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(plain_password: str, password_hash: str) -> bool:

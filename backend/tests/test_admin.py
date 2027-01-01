@@ -10,7 +10,7 @@ from app.auth import hash_password
 def counter_user(db_session):
     user = User(
         username="counterman_adm_test",
-        password_hash=hash_password("counter123"),
+        password_hash=hash_password("counter-test-password"),
         role="counterman",
         is_active=True,
     )
@@ -24,7 +24,7 @@ def counter_user(db_session):
 def admin_user(db_session):
     user = User(
         username="admin_test_user",
-        password_hash=hash_password("admin123"),
+        password_hash=hash_password("admin-test-password"),
         role="admin",
         is_active=True,
     )
@@ -36,13 +36,13 @@ def admin_user(db_session):
 
 @pytest.fixture
 def counter_token(client, counter_user):
-    res = client.post("/api/auth/login", json={"username": "counterman_adm_test", "password": "counter123"})
+    res = client.post("/api/auth/login", json={"username": "counterman_adm_test", "password": "counter-test-password"})
     return res.json()["access_token"]
 
 
 @pytest.fixture
 def admin_token(client, admin_user):
-    res = client.post("/api/auth/login", json={"username": "admin_test_user", "password": "admin123"})
+    res = client.post("/api/auth/login", json={"username": "admin_test_user", "password": "admin-test-password"})
     return res.json()["access_token"]
 
 
