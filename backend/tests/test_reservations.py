@@ -56,8 +56,6 @@ def test_create_booking_starts_as_pending(client, db_session):
     assert res_data["status"] == "pending"
     assert "decline_reason" in res_data
 
-    return res_data["id"]
-
 
 def test_overlapping_booking_rejected_409(client, db_session):
     # Create a table
