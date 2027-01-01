@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
+import { Suspense } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import { fetchOrder, cancelOrder, submitOrderFeedback } from "@/lib/api";
 import { formatPrice } from "@/lib/api";
 import { useCurrency } from "@/context/CurrencyContext";
@@ -68,8 +69,9 @@ function getStepIndex(status: string): number {
   }
 }
 
-export default function OrderDetailPage() {
+function OrderDetail() {
   const params = useParams();
+  const token = useSearchParams().get("token");
   const orderId = params.id ? Number(params.id) : null;
   const [order, setOrder] = useState<OrderOut | null>(null);
   const [rating, setRating] = useState(5);
@@ -78,19 +80,21 @@ export default function OrderDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCancelling, setIsCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const invalidLink = !token || notFound;
   const { formatPrice: formatForeign, isForeign } = useCurrency();
 
   // Initial load
   useEffect(() => {
-    if (!orderId) return;
+    if (!orderId || !token) return;
 
     let isMounted = true;
 
-    fetchOrder(orderId)
+    fetchOrder(orderId, token)
       .then((data) => {
         if (!isMounted) return;
         if (!data) {
-          setError("Order not found");
+          setNotFound(true);
         } else {
           setOrder(data);
         }
@@ -106,11 +110,11 @@ export default function OrderDetailPage() {
     return () => {
       isMounted = false;
     };
-  }, [orderId]);
+  }, [orderId, token]);
 
   // Automatic polling every 5s while in active status
   useEffect(() => {
-    if (!orderId || !order) return;
+    if (!orderId || !token || !order) return;
 
     const activeStatuses = ["pending", "confirmed", "preparing", "ready"];
     if (!activeStatuses.includes(order.status)) {
@@ -119,7 +123,7 @@ export default function OrderDetailPage() {
 
     const intervalId = setInterval(async () => {
       try {
-        const freshOrder = await fetchOrder(orderId);
+        const freshOrder = await fetchOrder(orderId, token);
         if (freshOrder) {
           setOrder(freshOrder);
         }
@@ -129,14 +133,14 @@ export default function OrderDetailPage() {
     }, 5000);
 
     return () => clearInterval(intervalId);
-  }, [orderId, order]);
+  }, [orderId, token, order]);
 
   const handleCancel = async () => {
-    if (!orderId || !confirm("Are you sure you want to cancel this order?")) return;
+    if (!orderId || !token || !confirm("Are you sure you want to cancel this order?")) return;
 
     setIsCancelling(true);
     try {
-      const updatedOrder = await cancelOrder(orderId);
+      const updatedOrder = await cancelOrder(orderId, token);
       setOrder(updatedOrder);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to cancel order");
@@ -144,6 +148,22 @@ export default function OrderDetailPage() {
       setIsCancelling(false);
     }
   };
+
+  if (invalidLink) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+        <h1 className="font-display text-2xl font-medium text-ink mb-2">Invalid or missing tracking link</h1>
+        <p className="text-ink-muted mb-6">
+          Please use the link you received when you placed your order.
+        </p>
+        <Link href="/menu">
+          <Button variant="filled" className="px-6 py-3">
+            Browse Menu
+          </Button>
+        </Link>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -529,7 +549,7 @@ export default function OrderDetailPage() {
                 <Button className="mt-3" onClick={async () => {
                   setSubmitting(true);
                   try {
-                    const fb = await submitOrderFeedback(order.id, rating, comment);
+                    const fb = await submitOrderFeedback(order.id, token ?? "", rating, comment);
                     setOrder({ ...order, feedback: fb });
                   } finally { setSubmitting(false); }
                 }} disabled={submitting || !comment.trim()}>
@@ -541,5 +561,19 @@ export default function OrderDetailPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function OrderDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="max-w-3xl mx-auto px-4 py-20 text-center">
+          <Loader2 className="w-10 h-10 text-accent animate-spin mx-auto" />
+        </div>
+      }
+    >
+      <OrderDetail />
+    </Suspense>
   );
 }

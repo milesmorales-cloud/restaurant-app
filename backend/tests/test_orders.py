@@ -204,9 +204,10 @@ def test_reservation_preorder_cancelled_reservation_rejected(client, db_session)
     )
     assert response.status_code == 201
     reservation_id = response.json()["id"]
+    token = response.json()["access_token"]
 
     # Cancel the reservation
-    response = client.patch(f"/api/reservations/{reservation_id}/cancel")
+    response = client.patch(f"/api/reservations/{reservation_id}/cancel", headers={"X-Access-Token": token})
     assert response.status_code == 200
     assert response.json()["status"] == "cancelled"
 
@@ -313,16 +314,17 @@ def test_order_cancellation(client, db_session):
     )
     assert response.status_code == 201
     order_id = response.json()["id"]
+    token = response.json()["access_token"]
 
     # Cancel order
-    response = client.patch(f"/api/orders/{order_id}/cancel")
+    response = client.patch(f"/api/orders/{order_id}/cancel", headers={"X-Access-Token": token})
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "cancelled"
     assert data["id"] == order_id
 
     # Verify order is cancelled when retrieved
-    response = client.get(f"/api/orders/{order_id}")
+    response = client.get(f"/api/orders/{order_id}", headers={"X-Access-Token": token})
     assert response.status_code == 200
     assert response.json()["status"] == "cancelled"
 
@@ -350,9 +352,10 @@ def test_get_order(client, db_session):
     )
     assert response.status_code == 201
     order_id = response.json()["id"]
+    token = response.json()["access_token"]
 
     # Get order
-    response = client.get(f"/api/orders/{order_id}")
+    response = client.get(f"/api/orders/{order_id}", headers={"X-Access-Token": token})
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == order_id
@@ -388,6 +391,7 @@ def test_get_order_with_eta_and_confirmed_at(client, db_session):
     )
     assert create_res.status_code == 201
     order_id = create_res.json()["id"]
+    token = create_res.json()["access_token"]
 
     # Directly simulate counter confirmation
     from app.models.order import Order
@@ -399,9 +403,77 @@ def test_get_order_with_eta_and_confirmed_at(client, db_session):
     db_session.commit()
 
     # Customer fetches order
-    res = client.get(f"/api/orders/{order_id}")
+    res = client.get(f"/api/orders/{order_id}", headers={"X-Access-Token": token})
     assert res.status_code == 200
     order_data = res.json()
     assert order_data["status"] == "confirmed"
     assert order_data["estimated_minutes"] == 25
     assert order_data["confirmed_at"] is not None
+
+# ---------- IDOR regression: per-order access_token ----------
+
+def _make_order(client, db_session, tag):
+    category = Category(name="Mains", slug=f"mains-idor-{tag}", display_order=1, is_active=True)
+    db_session.add(category)
+    db_session.commit()
+    item = MenuItem(category_id=category.id, name=f"Dish {tag}", price_cents=1000, currency="TZS", is_available=True)
+    db_session.add(item)
+    db_session.commit()
+    res = client.post(
+        "/api/orders/",
+        json={
+            "order_type": "pickup",
+            "customer_name": f"Guest {tag}",
+            "customer_phone": "+1234567890",
+            "items": [{"menu_item_id": item.id, "quantity": 1}],
+        },
+    )
+    assert res.status_code == 201
+    return res.json()["id"], res.json()["access_token"]
+
+
+def test_order_create_returns_unique_access_token(client, db_session):
+    _, t1 = _make_order(client, db_session, "tok1")
+    _, t2 = _make_order(client, db_session, "tok2")
+    assert len(t1) >= 32 and t1 != t2
+
+
+def test_order_get_token_via_query_param(client, db_session):
+    order_id, token = _make_order(client, db_session, "qp")
+    assert client.get(f"/api/orders/{order_id}?token={token}").status_code == 200
+
+
+def test_order_routes_missing_token_404(client, db_session):
+    order_id, _ = _make_order(client, db_session, "missing")
+    for res in (
+        client.get(f"/api/orders/{order_id}"),
+        client.patch(f"/api/orders/{order_id}/cancel"),
+        client.post(f"/api/orders/{order_id}/feedback", json={"rating": 5, "comment": "x"}),
+    ):
+        assert res.status_code == 404
+        assert res.json()["detail"] == "Order not found"
+    assert db_session.get(Order, order_id).status == "pending"
+
+
+def test_order_routes_wrong_token_404(client, db_session):
+    order_id, _ = _make_order(client, db_session, "wrong")
+    h = {"X-Access-Token": "not-the-token"}
+    for res in (
+        client.get(f"/api/orders/{order_id}", headers=h),
+        client.patch(f"/api/orders/{order_id}/cancel", headers=h),
+        client.post(f"/api/orders/{order_id}/feedback", json={"rating": 5, "comment": "x"}, headers=h),
+    ):
+        assert res.status_code == 404
+    assert db_session.get(Order, order_id).status == "pending"
+
+
+def test_order_token_cannot_access_other_order(client, db_session):
+    a_id, a_tok = _make_order(client, db_session, "A")
+    b_id, b_tok = _make_order(client, db_session, "B")
+    h = {"X-Access-Token": a_tok}
+    assert client.get(f"/api/orders/{b_id}", headers=h).status_code == 404
+    assert client.patch(f"/api/orders/{b_id}/cancel", headers=h).status_code == 404
+    assert client.post(f"/api/orders/{b_id}/feedback", json={"rating": 5, "comment": "x"}, headers=h).status_code == 404
+    assert client.get(f"/api/orders/{a_id}", headers=h).status_code == 200
+    # Nonexistent IDs are indistinguishable from wrong tokens
+    assert client.get("/api/orders/999999", headers=h).status_code == 404

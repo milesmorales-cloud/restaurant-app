@@ -42,6 +42,7 @@ export interface Reservation {
   special_requests?: string;
   decline_reason?: string | null;
   suggested_slots?: AvailableSlot[];
+  access_token?: string;
   created_at: string;
 }
 
@@ -94,6 +95,7 @@ export interface OrderOut {
   created_at: string;
   items: OrderItemOut[];
   feedback?: OrderFeedbackOut | null;
+  access_token?: string;
 }
 
 export interface OrderFeedbackOut {

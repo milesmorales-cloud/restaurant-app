@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "glisse";
 import { Clock, CheckCircle, XCircle, AlertCircle, MapPin, Users, Calendar, Loader2, ArrowRight } from "lucide-react";
 import { fetchReservation, formatEatTime } from "@/lib/api";
 import type { Reservation, AvailableSlot } from "@/types/api";
 
-export default function ReservationStatusPage() {
+function ReservationStatus() {
   const params = useParams();
   const id = params.id as string;
+  const token = useSearchParams().get("token");
   const router = useRouter();
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const invalidLink = !token || notFound;
 
   const formatDate = (iso: string) => {
     return new Date(iso + "T00:00:00").toLocaleDateString("en-TZ", {
@@ -37,15 +40,21 @@ export default function ReservationStatusPage() {
   };
 
   useEffect(() => {
+    if (!token) return;
+
     let active = true;
     let interval: NodeJS.Timeout | null = null;
 
     const fetchData = async () => {
       if (!active) return;
       try {
-        const data = await fetchReservation(parseInt(id, 10));
-        if (data && active) {
+        const data = await fetchReservation(parseInt(id, 10), token);
+        if (!active) return;
+        if (data) {
           setReservation(data);
+        } else {
+          setNotFound(true);
+          if (interval) clearInterval(interval);
         }
       } catch {
         if (active) setError("Failed to load reservation");
@@ -66,7 +75,24 @@ export default function ReservationStatusPage() {
       active = false;
       if (interval) clearInterval(interval);
     };
-  }, [id]);
+  }, [id, token]);
+
+  if (invalidLink) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center px-4 py-12">
+        <div className="text-center max-w-md">
+          <AlertCircle className="w-16 h-16 text-rose-500 mx-auto mb-4" />
+          <h2 className="font-display text-2xl font-medium text-ink mb-2">Invalid or missing tracking link</h2>
+          <p className="text-ink-muted mb-6">
+            Please use the link you received when you booked your table.
+          </p>
+          <Button variant="glass" onClick={() => router.push("/reserve")}>
+            Book a Table
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -321,5 +347,19 @@ export default function ReservationStatusPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function ReservationStatusPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[60vh] flex items-center justify-center px-4 py-12">
+          <Loader2 className="w-10 h-10 text-accent animate-spin" />
+        </div>
+      }
+    >
+      <ReservationStatus />
+    </Suspense>
   );
 }

@@ -6,10 +6,10 @@ from fastapi import HTTPException
 from app.models.restaurant import MenuItem, Reservation
 from app.models.order import Order, OrderItem
 from app.models.feedback import OrderFeedback
-from app.schemas.order import OrderCreate, OrderOut, OrderItemOut, OrderFeedbackOut, OrderFeedbackCreate
+from app.schemas.order import OrderCreate, OrderCreateOut, OrderOut, OrderItemOut, OrderFeedbackOut, OrderFeedbackCreate
 
 
-def create_order(db: Session, order_data: OrderCreate) -> OrderOut:
+def create_order(db: Session, order_data: OrderCreate) -> OrderCreateOut:
     """
     Create a new order with server-side price calculation.
 
@@ -130,7 +130,8 @@ def create_order(db: Session, order_data: OrderCreate) -> OrderOut:
             created_at=feedback.created_at.isoformat(),
         )
 
-    return OrderOut(
+    return OrderCreateOut(
+        access_token=db_order.access_token,
         id=db_order.id,
         order_type=db_order.order_type,
         status=db_order.status,

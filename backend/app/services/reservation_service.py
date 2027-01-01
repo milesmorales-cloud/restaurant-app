@@ -184,6 +184,7 @@ def create_reservation(
             "status": db_reservation.status,
             "special_requests": db_reservation.special_requests,
             "decline_reason": db_reservation.decline_reason,
+            "access_token": db_reservation.access_token,
             "created_at": db_reservation.created_at.isoformat(),
         }
     except IntegrityError as e:

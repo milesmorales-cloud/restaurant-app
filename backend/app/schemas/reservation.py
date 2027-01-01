@@ -51,6 +51,11 @@ class ReservationOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class ReservationCreateOut(ReservationOut):
+    """Returned only on creation; carries the guest's unguessable access token."""
+    access_token: str
+
+
 class ReservationStatusUpdate(BaseModel):
     status: str = Field(..., description="New status, e.g. 'cancelled'")
 

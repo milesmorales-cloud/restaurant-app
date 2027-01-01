@@ -70,6 +70,11 @@ class OrderOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class OrderCreateOut(OrderOut):
+    """Returned only on creation; carries the guest's unguessable access token."""
+    access_token: str
+
+
 class OrderFeedbackCreate(BaseModel):
     rating: int = Field(..., ge=1, le=5)
     comment: str = Field(..., min_length=1)

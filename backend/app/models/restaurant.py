@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime, timezone
 from typing import List
 
@@ -105,6 +106,9 @@ class Reservation(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     table_id: Mapped[int] = mapped_column(ForeignKey("restaurant_tables.id"), nullable=False)
+    access_token: Mapped[str] = mapped_column(
+        String(64), nullable=False, default=lambda: secrets.token_urlsafe(32)
+    )
     customer_name: Mapped[str] = mapped_column(String(120), nullable=False)
     customer_phone: Mapped[str] = mapped_column(String(30), nullable=False)
     customer_email: Mapped[str | None] = mapped_column(String(120), nullable=True)

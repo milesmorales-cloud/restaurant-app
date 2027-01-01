@@ -59,7 +59,7 @@ export function ConfirmationStep({ partySize, date, slot, formData, onBack }: Co
         reservation_start: slot.start,
         reservation_end: slot.end,
       });
-      router.push(`/reserve/${res.id}`);
+      router.push(`/reserve/${res.id}?token=${encodeURIComponent(res.access_token)}`);
     } catch (e: unknown) {
       const err = e as { detail?: string };
       setError(err.detail || "Booking failed. Please try again.");

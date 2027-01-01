@@ -95,7 +95,7 @@ function CheckoutContent() {
 
       const order = await createOrder(orderData);
       clearCart();
-      router.push(`/orders/${order.id}`);
+      router.push(`/orders/${order.id}?token=${encodeURIComponent(order.access_token)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to place order. Please try again.");
     } finally {

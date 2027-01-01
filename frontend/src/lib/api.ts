@@ -74,9 +74,10 @@ export async function createReservation(data: {
   return res.json();
 }
 
-export async function cancelReservation(id: number) {
+export async function cancelReservation(id: number, token: string) {
   const res = await fetch(`${API_BASE}/api/reservations/${id}/cancel`, {
     method: "PATCH",
+    headers: { "X-Access-Token": token },
   });
   if (!res.ok) throw await res.json();
   return res.json();
@@ -105,8 +106,10 @@ export async function createOrder(data: {
   return res.json();
 }
 
-export async function fetchOrder(orderId: number) {
-  const res = await fetch(`${API_BASE}/api/orders/${orderId}`);
+export async function fetchOrder(orderId: number, token: string) {
+  const res = await fetch(`${API_BASE}/api/orders/${orderId}`, {
+    headers: { "X-Access-Token": token },
+  });
   if (!res.ok) {
     if (res.status === 404) return null;
     throw new Error("Failed to fetch order");
@@ -114,9 +117,10 @@ export async function fetchOrder(orderId: number) {
   return res.json();
 }
 
-export async function cancelOrder(orderId: number) {
+export async function cancelOrder(orderId: number, token: string) {
   const res = await fetch(`${API_BASE}/api/orders/${orderId}/cancel`, {
     method: "PATCH",
+    headers: { "X-Access-Token": token },
   });
   if (!res.ok) {
     const error = await res.json();
@@ -318,8 +322,10 @@ export async function fetchCounterReservations(date?: string): Promise<CounterRe
 // Public Reservation API
 // ==========================================
 
-export async function fetchReservation(id: number): Promise<Reservation | null> {
-  const res = await fetch(`${API_BASE}/api/reservations/${id}`);
+export async function fetchReservation(id: number, token: string): Promise<Reservation | null> {
+  const res = await fetch(`${API_BASE}/api/reservations/${id}`, {
+    headers: { "X-Access-Token": token },
+  });
   if (!res.ok) {
     if (res.status === 404) return null;
     throw new Error("Failed to fetch reservation");
@@ -654,10 +660,10 @@ export function resolveImageUrl(url?: string | null): string | null {
   return url;
 }
 
-export async function submitOrderFeedback(orderId: number, rating: number, comment: string): Promise<OrderFeedbackOut> {
+export async function submitOrderFeedback(orderId: number, token: string, rating: number, comment: string): Promise<OrderFeedbackOut> {
   const res = await fetch(`${API_BASE}/api/orders/${orderId}/feedback`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Access-Token": token },
     body: JSON.stringify({ rating, comment }),
   });
   if (!res.ok) throw new Error("Failed to submit feedback");

@@ -203,9 +203,10 @@ def test_cancel_booking_frees_slot(client, db_session):
     )
     assert response.status_code == 201
     res_id = response.json()["id"]
+    token = response.json()["access_token"]
 
     # Cancel it
-    response = client.patch(f"/api/reservations/{res_id}/cancel")
+    response = client.patch(f"/api/reservations/{res_id}/cancel", headers={"X-Access-Token": token})
     assert response.status_code == 200
     assert response.json()["status"] == "cancelled"
 
@@ -242,8 +243,9 @@ def test_get_reservation(client, db_session):
         },
     )
     res_id = response.json()["id"]
+    token = response.json()["access_token"]
 
-    response = client.get(f"/api/reservations/{res_id}")
+    response = client.get(f"/api/reservations/{res_id}", headers={"X-Access-Token": token})
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == res_id
@@ -551,16 +553,18 @@ def test_get_declined_reservation_includes_suggested_slots(client, db_session):
         },
     )
     res_id = response.json()["id"]
+    guest_token = response.json()["access_token"]
 
     # Decline it
-    client.post(
+    decline_res = client.post(
         f"/api/counter/reservations/{res_id}/decline",
         headers={"Authorization": f"Bearer {token}"},
         json={"reason": "Fully booked"},
     )
+    assert decline_res.status_code == 200
 
     # Get the reservation
-    get_res = client.get(f"/api/reservations/{res_id}")
+    get_res = client.get(f"/api/reservations/{res_id}", headers={"X-Access-Token": guest_token})
     assert get_res.status_code == 200
     data = get_res.json()
     assert data["status"] == "cancelled"
@@ -574,3 +578,63 @@ def test_get_declined_reservation_includes_suggested_slots(client, db_session):
         assert "end" in slot
         assert "table_id" in slot
         assert "table_number" in slot
+
+# ---------- IDOR regression: per-reservation access_token ----------
+
+def _make_reservation(client, db_session, table_number, day):
+    table = RestaurantTable(table_number=table_number, capacity=4, location="indoor", is_active=True)
+    db_session.add(table)
+    db_session.commit()
+    res = client.post(
+        "/api/reservations/",
+        json={
+            "table_id": table.id,
+            "customer_name": f"Guest {table_number}",
+            "customer_phone": "+1234567890",
+            "party_size": 2,
+            "reservation_start": f"2030-07-{day}T08:00:00+00:00",
+            "reservation_end": f"2030-07-{day}T09:30:00+00:00",
+        },
+    )
+    assert res.status_code == 201
+    return res.json()["id"], res.json()["access_token"]
+
+
+def test_reservation_create_returns_unique_access_token(client, db_session):
+    _, t1 = _make_reservation(client, db_session, "IDOR1", "01")
+    _, t2 = _make_reservation(client, db_session, "IDOR2", "02")
+    assert len(t1) >= 32 and t1 != t2
+
+
+def test_reservation_get_token_via_query_param(client, db_session):
+    res_id, token = _make_reservation(client, db_session, "IDORQ", "03")
+    assert client.get(f"/api/reservations/{res_id}?token={token}").status_code == 200
+
+
+def test_reservation_routes_missing_token_404(client, db_session):
+    res_id, _ = _make_reservation(client, db_session, "IDORM", "04")
+    for res in (
+        client.get(f"/api/reservations/{res_id}"),
+        client.patch(f"/api/reservations/{res_id}/cancel"),
+    ):
+        assert res.status_code == 404
+        assert res.json()["detail"] == "Reservation not found"
+    assert db_session.get(Reservation, res_id).status == "pending"
+
+
+def test_reservation_routes_wrong_token_404(client, db_session):
+    res_id, _ = _make_reservation(client, db_session, "IDORW", "05")
+    h = {"X-Access-Token": "not-the-token"}
+    assert client.get(f"/api/reservations/{res_id}", headers=h).status_code == 404
+    assert client.patch(f"/api/reservations/{res_id}/cancel", headers=h).status_code == 404
+    assert db_session.get(Reservation, res_id).status == "pending"
+
+
+def test_reservation_token_cannot_access_other_reservation(client, db_session):
+    a_id, a_tok = _make_reservation(client, db_session, "IDORA", "06")
+    b_id, _ = _make_reservation(client, db_session, "IDORB", "07")
+    h = {"X-Access-Token": a_tok}
+    assert client.get(f"/api/reservations/{b_id}", headers=h).status_code == 404
+    assert client.patch(f"/api/reservations/{b_id}/cancel", headers=h).status_code == 404
+    assert client.get(f"/api/reservations/{a_id}", headers=h).status_code == 200
+    assert client.get("/api/reservations/999999", headers=h).status_code == 404

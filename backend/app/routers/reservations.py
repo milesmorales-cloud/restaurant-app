@@ -4,12 +4,14 @@ from datetime import datetime, timedelta, timezone
 
 from app.config import settings
 from app.db import get_db
+from app.guest_access import require_reservation_access
 from app.models.restaurant import Reservation, RestaurantTable
 from app.schemas.reservation import (
     TableOut,
     AvailabilityQuery,
     AvailableSlotOut,
     ReservationCreate,
+    ReservationCreateOut,
     ReservationOut,
     ReservationStatusUpdate,
 )
@@ -62,7 +64,7 @@ def check_availability(
     return {"slots": formatted_slots}
 
 
-@router.post("/", response_model=ReservationOut, status_code=201)
+@router.post("/", response_model=ReservationCreateOut, status_code=201)
 def create_reservation_route(
     res: ReservationCreate,
     db: Session = Depends(get_db),
@@ -95,11 +97,11 @@ def create_reservation_route(
 
 @router.get("/{reservation_id}", response_model=ReservationOut)
 def get_reservation_route(
-    reservation_id: int,
+    reservation: Reservation = Depends(require_reservation_access),
     db: Session = Depends(get_db),
 ):
-    """Get a reservation by ID."""
-    result = get_reservation(db, reservation_id)
+    """Get a reservation by ID (requires access token)."""
+    result = get_reservation(db, reservation.id)
     if result is None:
         raise HTTPException(status_code=404, detail="Reservation not found")
     return result
@@ -107,13 +109,10 @@ def get_reservation_route(
 
 @router.patch("/{reservation_id}/cancel", response_model=ReservationOut)
 def cancel_reservation_route(
-    reservation_id: int,
+    reservation: Reservation = Depends(require_reservation_access),
     db: Session = Depends(get_db),
 ):
-    """Cancel a reservation and free its slot."""
-    success = cancel_reservation(db, reservation_id)
-    if not success:
+    """Cancel a reservation and free its slot (requires access token)."""
+    if not cancel_reservation(db, reservation.id):
         raise HTTPException(status_code=404, detail="Reservation not found")
-
-    # Return the updated reservation
-    return get_reservation_route(reservation_id, db)
+    return get_reservation_route(reservation, db)
