@@ -149,14 +149,32 @@ app.add_middleware(
 app.add_exception_handler(Exception, unhandled_exception_handler)
 
 
-@app.get("/health")
-def health(db: Session = Depends(get_db)):
+@app.get("/health/live")
+def health_live():
+    return {"status": "ok"}
+
+
+def _readiness(db: Session):
+    started = time.perf_counter()
     try:
         db.execute(text("SELECT 1"))
-        return {"status": "ok", "db": "connected"}
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        return {"status": "ok", "db": "connected", "db_latency_ms": round(elapsed_ms, 2)}, 200
     except Exception:
         logger.exception("Database unavailable")
         raise HTTPException(status_code=503, detail="Database unavailable")
+
+
+@app.get("/health")
+def health(db: Session = Depends(get_db)):
+    body, _ = _readiness(db)
+    return body
+
+
+@app.get("/health/ready")
+def health_ready(db: Session = Depends(get_db)):
+    body, _ = _readiness(db)
+    return body
 
 
 app.include_router(menu.router)
