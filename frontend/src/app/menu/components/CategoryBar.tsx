@@ -57,7 +57,7 @@ export function CategoryBar({ categories, activeSlug, onChange }: CategoryBarPro
   return (
     <nav
       ref={navRef}
-      className={`sticky top-0 z-40 flex flex-wrap gap-2 px-4 py-3 bg-[#FBF7F0]/80 backdrop-blur-md border-b border-[#E7DDD0] transition-shadow ${isSticky ? "shadow-md" : ""}`}
+      className={`flex flex-wrap gap-2 px-4 py-3 transition-shadow ${isSticky ? "shadow-md" : ""}`}
       role="tablist"
       aria-label="Menu categories"
       aria-orientation="horizontal"

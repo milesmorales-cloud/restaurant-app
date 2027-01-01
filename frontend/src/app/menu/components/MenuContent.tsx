@@ -49,13 +49,16 @@ export function MenuContent({ categories }: MenuContentProps) {
         </p>
       </header>
 
-      <CategoryBar
-        categories={categories}
-        activeSlug={activeSlug}
-        onChange={setActiveSlug}
-      />
-
-      <DietaryFilters onChange={setDietaryFilters} />
+      <div className="sticky top-16 z-20 bg-[#FBF7F0]/95 backdrop-blur-sm border-b border-[#E7DDD0]/70 py-2.5">
+        <div className="flex flex-col gap-1.5">
+          <CategoryBar
+            categories={categories}
+            activeSlug={activeSlug}
+            onChange={setActiveSlug}
+          />
+          <DietaryFilters onChange={setDietaryFilters} />
+        </div>
+      </div>
 
       <section
         id={`panel-${activeSlug}`}
