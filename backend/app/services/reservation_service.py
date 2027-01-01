@@ -120,6 +120,7 @@ def create_reservation(
     reservation_start: str,
     reservation_end: str,
     special_requests: Optional[str] = None,
+    customer_email: Optional[str] = None,
 ) -> Optional[dict]:
     """
     Create a reservation with SELECT ... FOR UPDATE + IntegrityError handling.
@@ -160,6 +161,7 @@ def create_reservation(
         table_id=table_id,
         customer_name=customer_name,
         customer_phone=customer_phone,
+        customer_email=customer_email,
         party_size=party_size,
         reservation_start=start_dt,
         reservation_end=end_dt,

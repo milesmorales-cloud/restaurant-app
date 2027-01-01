@@ -6,19 +6,19 @@ from datetime import datetime
 class OrderItemIn(BaseModel):
     """Input schema for an order item."""
     menu_item_id: int = Field(..., gt=0)
-    quantity: int = Field(..., gt=0)
+    quantity: int = Field(..., ge=1, le=50)
 
 
 class OrderCreate(BaseModel):
     """Input schema for creating an order."""
     order_type: str = Field(..., description="pickup | delivery | reservation_preorder")
-    customer_name: str = Field(..., min_length=1)
-    customer_phone: str = Field(..., min_length=1)
-    customer_email: Optional[str] = None
-    delivery_address: Optional[str] = None
+    customer_name: str = Field(..., min_length=1, max_length=120)
+    customer_phone: str = Field(..., min_length=1, max_length=30)
+    customer_email: Optional[str] = Field(None, max_length=120)
+    delivery_address: Optional[str] = Field(None, max_length=500)
     reservation_id: Optional[int] = None
-    items: List[OrderItemIn] = Field(..., min_length=1)
-    notes: Optional[str] = None
+    items: List[OrderItemIn] = Field(..., min_length=1, max_length=50)
+    notes: Optional[str] = Field(None, max_length=1000)
 
     @field_validator("order_type")
     @classmethod
@@ -60,8 +60,8 @@ class OrderOut(BaseModel):
     reservation_id: Optional[int]
     total_cents: int
     currency: str
-    notes: Optional[str] = None
-    estimated_minutes: Optional[int] = None
+    notes: Optional[str] = Field(None, max_length=1000)
+    estimated_minutes: Optional[int] = Field(None, ge=1, le=240)
     confirmed_at: Optional[str] = None  # ISO 8601 UTC
     void_reason: Optional[str] = None
     created_at: str  # ISO 8601 UTC
@@ -77,7 +77,7 @@ class OrderCreateOut(OrderOut):
 
 class OrderFeedbackCreate(BaseModel):
     rating: int = Field(..., ge=1, le=5)
-    comment: str = Field(..., min_length=1)
+    comment: str = Field(..., min_length=1, max_length=1000)
 
 
 class OrderFeedbackOut(BaseModel):

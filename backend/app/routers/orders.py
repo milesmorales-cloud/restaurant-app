@@ -25,8 +25,10 @@ def create_order_route(
         return create_order(db, order)
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        import logging
+        logging.exception("order creation failed")
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.get("/{order_id}", response_model=OrderOut)

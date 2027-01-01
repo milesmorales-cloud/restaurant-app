@@ -4,6 +4,9 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from pathlib import Path
+import logging
+
+logger = logging.getLogger(__name__)
 
 from app.config import settings
 from app.db import get_db
@@ -32,8 +35,9 @@ def health(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
         return {"status": "ok", "db": "connected"}
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"DB unavailable: {exc}")
+    except Exception:
+        logger.exception("Database unavailable")
+        raise HTTPException(status_code=503, detail="Database unavailable")
 
 
 # Include routers

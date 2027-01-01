@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 from datetime import datetime, timedelta, timezone
 
 from app.config import settings
@@ -80,6 +81,7 @@ def create_reservation_route(
             reservation_start=res.reservation_start,
             reservation_end=res.reservation_end,
             special_requests=res.special_requests,
+            customer_email=res.customer_email,
         )
         if result is None:
             raise HTTPException(
@@ -90,9 +92,11 @@ def create_reservation_route(
     except HTTPException:
         raise
     except Exception as e:
+        import logging
+        logging.exception("reservation creation failed")
         if "409 Conflict" in str(e):
             raise HTTPException(status_code=409, detail="Time slot overlap detected - another reservation conflicts")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.get("/{reservation_id}", response_model=ReservationOut)

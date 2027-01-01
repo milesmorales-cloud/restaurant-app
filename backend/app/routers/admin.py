@@ -93,7 +93,7 @@ async def upload_image(
     current_user: User = Depends(require_role("admin")),
 ):
     """Upload a menu item image (JPEG/PNG/WebP, max 5MB). Returns public URL with UUID filename."""
-    result = await admin_service.upload_image(file, current_user)
+    result = await admin_service.upload_image(file, current_user, db)
     db.commit()  # Commit the audit log
     return result
 

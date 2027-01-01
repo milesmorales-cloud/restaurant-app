@@ -1,7 +1,9 @@
 """Pydantic schemas for Admin Controller & Financial Dashboard."""
 from datetime import datetime, date
 from typing import List, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import List
+from app.schemas.common import validate_image_url, validate_dietary_tags
 
 
 class AdminCategoryCreate(BaseModel):
@@ -34,26 +36,48 @@ class ImageUploadResponse(BaseModel):
 
 
 class AdminMenuItemCreate(BaseModel):
+    image_url: Optional[str] = None
+
+    @field_validator("image_url")
+    @classmethod
+    def _validate_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return validate_image_url(v)
+
+    @field_validator("dietary_tags")
+    @classmethod
+    def _validate_dietary_tags(cls, v: List[str]) -> List[str]:
+        return validate_dietary_tags(v)
+
     category_id: int
     name: str = Field(..., min_length=1, max_length=120)
-    description: Optional[str] = None
-    price_cents: int = Field(..., ge=0)
-    cost_cents: int = Field(0, ge=0)
+    description: Optional[str] = Field(None, max_length=1000)
+    price_cents: int = Field(..., ge=0, le=100_000_000)
+    cost_cents: int = Field(0, ge=0, le=100_000_000)
     currency: str = Field("TZS", max_length=3)
-    dietary_tags: List[str] = []
-    image_url: Optional[str] = None
+    dietary_tags: List[str] = Field(default_factory=list, max_length=10)
     is_available: bool = True
 
 
 class AdminMenuItemUpdate(BaseModel):
+    image_url: Optional[str] = None
+
+    @field_validator("image_url")
+    @classmethod
+    def _validate_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return validate_image_url(v)
+
+    @field_validator("dietary_tags")
+    @classmethod
+    def _validate_dietary_tags(cls, v: List[str]) -> List[str]:
+        return validate_dietary_tags(v)
+
     category_id: Optional[int] = None
     name: Optional[str] = Field(None, min_length=1, max_length=120)
-    description: Optional[str] = None
-    price_cents: Optional[int] = Field(None, ge=0)
-    cost_cents: Optional[int] = Field(None, ge=0)
+    description: Optional[str] = Field(None, max_length=1000)
+    price_cents: Optional[int] = Field(None, ge=0, le=100_000_000)
+    cost_cents: Optional[int] = Field(None, ge=0, le=100_000_000)
     currency: Optional[str] = Field(None, max_length=3)
-    dietary_tags: Optional[List[str]] = None
-    image_url: Optional[str] = None
+    dietary_tags: Optional[List[str]] = Field(None, max_length=10)
     is_available: Optional[bool] = None
 
 
@@ -88,8 +112,8 @@ class FinanceSummaryOut(BaseModel):
 
 class ExpenseCreate(BaseModel):
     category: str = Field(..., min_length=1, max_length=60)
-    amount_cents: int = Field(..., gt=0)
-    description: Optional[str] = None
+    amount_cents: int = Field(..., ge=0, le=100_000_000)
+    description: Optional[str] = Field(None, max_length=1000)
     expense_date: Optional[str] = None  # YYYY-MM-DD, defaults to today EAT
 
 

@@ -13,7 +13,7 @@ class TableOut(BaseModel):
 
 class AvailabilityQuery(BaseModel):
     date: str = Field(..., description="YYYY-MM-DD format")
-    party_size: int = Field(..., description="Number of people")
+    party_size: int = Field(..., ge=1, le=20, description="Number of people")
 
 class AvailableSlotOut(BaseModel):
     start: str  # ISO 8601 UTC
@@ -25,13 +25,13 @@ class AvailableSlotOut(BaseModel):
 
 class ReservationCreate(BaseModel):
     table_id: int
-    customer_name: str = Field(..., min_length=1)
-    customer_phone: str = Field(..., min_length=1)
-    customer_email: Optional[str] = None
-    party_size: int
+    customer_name: str = Field(..., min_length=1, max_length=120)
+    customer_phone: str = Field(..., min_length=1, max_length=30)
+    customer_email: Optional[str] = Field(None, max_length=120)
+    party_size: int = Field(..., ge=1, le=20)
     reservation_start: str  # ISO 8601 UTC
     reservation_end: str    # ISO 8601 UTC
-    special_requests: Optional[str] = None
+    special_requests: Optional[str] = Field(None, max_length=1000)
 
 class ReservationOut(BaseModel):
     id: int
@@ -45,7 +45,7 @@ class ReservationOut(BaseModel):
     reservation_end: str    # ISO 8601 UTC
     status: str
     special_requests: Optional[str]
-    decline_reason: Optional[str] = None
+    decline_reason: Optional[str] = Field(None, max_length=1000)
     suggested_slots: List[AvailableSlotOut] = Field(default_factory=list)
     created_at: str  # ISO 8601 UTC
 
@@ -62,6 +62,6 @@ class ReservationStatusUpdate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 class DeclineReservationRequest(BaseModel):
-    reason: Optional[str] = None
+    reason: Optional[str] = Field(None, max_length=1000)
 
     model_config = ConfigDict(from_attributes=True)

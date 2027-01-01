@@ -57,10 +57,10 @@ class CounterOrderOut(BaseModel):
     total_cents: int
     currency: str = "TZS"
     notes: Optional[str] = None
-    estimated_minutes: Optional[int] = None
+    estimated_minutes: Optional[int] = Field(None, ge=1, le=240)
     confirmed_by_id: Optional[int] = None
     confirmed_at: Optional[str] = None
-    void_reason: Optional[str] = None
+    void_reason: Optional[str] = Field(None, max_length=1000)
     created_at: str
     receipt_number: Optional[str] = None
     items: List[OrderItemOut] = Field(default_factory=list)
@@ -75,7 +75,7 @@ class CounterOrderList(BaseModel):
 
 class ConfirmOrderRequest(BaseModel):
     """Request to confirm a pending order."""
-    estimated_minutes: int = Field(..., gt=0, description="Estimated preparation time in minutes")
+    estimated_minutes: int = Field(..., ge=1, le=240, description="Estimated preparation time in minutes")
 
 
 class StatusUpdateRequest(BaseModel):
@@ -93,7 +93,7 @@ class StatusUpdateRequest(BaseModel):
 
 class VoidOrderRequest(BaseModel):
     """Request to void an order."""
-    reason: str = Field(..., min_length=1, description="Reason for voiding the order")
+    reason: str = Field(..., min_length=1, max_length=1000, description="Reason for voiding the order")
 
 
 class ReservationOut(BaseModel):
@@ -109,7 +109,7 @@ class ReservationOut(BaseModel):
     reservation_end: str
     status: str
     special_requests: Optional[str] = None
-    decline_reason: Optional[str] = None
+    decline_reason: Optional[str] = Field(None, max_length=1000)
     suggested_slots: List["AvailableSlotOut"] = Field(default_factory=list)
     preorders: List[CounterOrderOut] = Field(default_factory=list)
 
@@ -128,7 +128,7 @@ class AvailableSlotOut(BaseModel):
 
 class DeclineReservationRequest(BaseModel):
     """Request to decline a reservation."""
-    reason: Optional[str] = None
+    reason: Optional[str] = Field(None, max_length=1000)
 
     model_config = ConfigDict(from_attributes=True)
 

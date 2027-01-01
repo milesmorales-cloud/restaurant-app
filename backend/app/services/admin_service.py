@@ -447,38 +447,69 @@ def list_audit_logs(db: Session, limit: int = 50) -> List[AdminAuditLogOut]:
 # Image Upload
 # ==========================================
 
-async def upload_image(file: UploadFile, current_user: User) -> ImageUploadResponse:
-    """Upload and validate an image file for menu items."""
-    # Validate content type
-    if file.content_type not in ALLOWED_IMAGE_TYPES:
+async def upload_image(file: UploadFile, current_user: User, db: Optional[Session] = None) -> ImageUploadResponse:
+    """Upload and validate an image file for menu items.
+
+    Reads the upload in 64 KB chunks, enforcing a hard 5 MB cap before the
+    whole file is buffered. Verifies actual magic bytes (never trusts the
+    client Content-Type) and derives the stored extension from the verified
+    image format.
+    """
+    declared_type = (file.content_type or "").split(";")[0].strip().lower()
+    if declared_type == "image/jpg":
+        declared_type = "image/jpeg"
+    if declared_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(
             status_code=400,
             detail=f"Invalid file type. Allowed: JPEG, PNG, WebP. Got: {file.content_type}"
         )
 
-    # Read file content to check size
-    content = await file.read()
-    if len(content) > MAX_FILE_SIZE:
+    chunks: list[bytes] = []
+    total_size = 0
+    chunk_size = 64 * 1024
+
+    header = await file.read(12)
+    if len(header) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="File too large. Maximum size: 5MB.")
+    chunks.append(header)
+    total_size += len(header)
+
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total_size += len(chunk)
+        if total_size > MAX_FILE_SIZE:
+            raise HTTPException(status_code=400, detail="File too large. Maximum size: 5MB.")
+        chunks.append(chunk)
+
+    content = b"".join(chunks)
+
+    # Verify magic bytes; reject spoofed Content-Type / non-image payloads.
+    if content.startswith(b"\xff\xd8\xff"):
+        ext, detected_type = ".jpg", "image/jpeg"
+    elif content.startswith(b"\x89PNG\r\n\x1a\n"):
+        ext, detected_type = ".png", "image/png"
+    elif len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        ext, detected_type = ".webp", "image/webp"
+    else:
         raise HTTPException(
             status_code=400,
-            detail=f"File too large. Maximum size: 5MB. Got: {len(content) / (1024*1024):.2f}MB"
+            detail="Invalid image file. Must be a valid JPEG, PNG, or WebP (based on file content).",
         )
 
-    # Generate UUID filename preserving extension
-    original_ext = Path(file.filename).suffix.lower() if file.filename else ""
-    if original_ext not in {".jpg", ".jpeg", ".png", ".webp"}:
-        original_ext = ".jpg"  # fallback
+    if declared_type != detected_type:
+        raise HTTPException(
+            status_code=400,
+            detail="File content does not match its declared Content-Type.",
+        )
 
-    filename = f"{uuid.uuid4()}{original_ext}"
+    filename = f"{uuid.uuid4()}{ext}"
     file_path = UPLOAD_DIR / filename
-
-    # Write file
     file_path.write_bytes(content)
 
-    # Return public URL
     image_url = f"/uploads/menu/{filename}"
 
-    # Log audit
     audit = AuditLog(
         actor_id=current_user.id,
         action="image.uploaded",
@@ -486,8 +517,10 @@ async def upload_image(file: UploadFile, current_user: User) -> ImageUploadRespo
         entity_id=0,  # Not linked to a specific menu item yet
         details=f"Uploaded image '{filename}' ({len(content)} bytes)",
     )
-    # Note: We don't commit here since this is typically used within a larger transaction
-    # The calling endpoint will handle the commit
+    if db is not None:
+        db.add(audit)
+        db.commit()
+        db.refresh(audit)
 
     return ImageUploadResponse(image_url=image_url, filename=filename)
 
