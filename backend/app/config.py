@@ -7,6 +7,7 @@ MIN_JWT_SECRET_BYTES = 32
 class Settings(BaseSettings):
     database_url: str
     cors_origins: str = "http://localhost:3001"
+    enable_api_docs: bool = False
     jwt_secret_key: str
     jwt_expire_minutes: int = 480
     login_rate_window_minutes: int = Field(15, gt=0)
@@ -20,7 +21,15 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    @field_validator("jwt_secret_key")
+    @field_validator("cors_origins")
+    @classmethod
+    def validate_cors_origins(cls, value: str) -> str:
+        origins = [o.strip().rstrip("/") for o in value.split(",") if o.strip()]
+        for origin in origins:
+            if origin == "*" or not origin.startswith(("http://", "https://")):
+                raise ValueError(f"Invalid CORS origin: {origin}")
+        return ",".join(origins)
+
     @classmethod
     def validate_jwt_secret_key(cls, value: str) -> str:
         secret = value.strip()

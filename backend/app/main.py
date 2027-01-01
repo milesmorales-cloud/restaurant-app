@@ -1,5 +1,6 @@
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -12,21 +13,54 @@ from app.config import settings
 from app.db import get_db
 from app.routers import menu, reservations, orders, auth, counter, admin, currency
 
-# Ensure uploads/menu directory exists
 UPLOAD_DIR = Path(__file__).parent.parent / "uploads" / "menu"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="Restaurant Menu & Reservation API")
+SENSITIVE_PREFIXES = ("/api/auth", "/api/admin", "/api/counter", "/api/orders", "/api/reservations")
 
-# Mount static files for uploaded images
+
+def is_sensitive(path: str) -> bool:
+    for prefix in SENSITIVE_PREFIXES:
+        if path == prefix or path.startswith(prefix + "/"):
+            return True
+    return False
+
+
+async def security_headers_middleware(request: Request, call_next):
+    response: Response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if is_sensitive(request.url.path):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+docs_url = "/docs" if settings.enable_api_docs else None
+redoc_url = "/redoc" if settings.enable_api_docs else None
+openapi_url = "/openapi.json" if settings.enable_api_docs else None
+
+app = FastAPI(
+    title="Restaurant Menu & Reservation API",
+    docs_url=docs_url,
+    redoc_url=redoc_url,
+    openapi_url=openapi_url,
+)
+
 app.mount("/uploads", StaticFiles(directory=str(Path(__file__).parent.parent / "uploads")), name="uploads")
 
+# Security headers (inner)
+app.middleware("http")(security_headers_middleware)
+
+# CORS (outer)
+origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Access-Token"],
 )
 
 
@@ -40,7 +74,6 @@ def health(db: Session = Depends(get_db)):
         raise HTTPException(status_code=503, detail="Database unavailable")
 
 
-# Include routers
 app.include_router(menu.router)
 app.include_router(reservations.router)
 app.include_router(orders.router)

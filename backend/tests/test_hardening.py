@@ -3,6 +3,9 @@ import io
 from app.auth import hash_password
 from app.db import get_db
 from app.main import app
+from app.config import Settings
+import pytest
+from fastapi.testclient import TestClient
 from app.models.restaurant import User, Category, MenuItem, AuditLog, RestaurantTable, Reservation
 
 
@@ -218,3 +221,68 @@ def test_tables_endpoint_and_customer_email_persistence(client, db_session):
     saved = db_session.query(Reservation).filter(Reservation.id == res.json()["id"]).first()
     assert saved is not None
     assert saved.customer_email == "person@example.com"
+
+def test_cors_rejects_star():
+    with pytest.raises(ValueError):
+        Settings(cors_origins="*", jwt_secret_key="a" * 32, database_url="x")
+
+
+def test_cors_rejects_invalid_scheme():
+    with pytest.raises(ValueError):
+        Settings(cors_origins="ftp://example.com", jwt_secret_key="a" * 32, database_url="x")
+
+
+def test_preflight_allowed_origin():
+    client = TestClient(app)
+    res = client.options(
+        "/health",
+        headers={
+            "Origin": "http://localhost:3001",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "Authorization, Content-Type, X-Access-Token",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers.get("access-control-allow-origin") == "http://localhost:3001"
+    assert "access-control-allow-credentials" not in res.headers or res.headers.get("access-control-allow-credentials") != "true"
+
+
+def test_preflight_disallowed_origin():
+    client = TestClient(app)
+    res = client.options(
+        "/health",
+        headers={
+            "Origin": "http://evil.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert "access-control-allow-origin" not in res.headers
+
+
+def test_security_headers():
+    client = TestClient(app)
+    res = client.get("/health")
+    assert res.headers["x-content-type-options"] == "nosniff"
+    assert res.headers["x-frame-options"] == "DENY"
+    assert res.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert res.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+
+
+def test_cache_control_sensitive():
+    client = TestClient(app)
+    res = client.get("/api/orders/1")
+    assert res.headers.get("cache-control") == "no-store"
+
+
+def test_cache_control_not_forced_on_menu():
+    client = TestClient(app)
+    res = client.get("/api/menu/")
+    # may be 200 or error due to db; header should not be no-store
+    assert res.headers.get("cache-control") != "no-store"
+
+
+def test_docs_gated():
+    client = TestClient(app)
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
