@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app import set_password
-from app.auth import hash_password, verify_password
+from app.auth import create_access_token, hash_password, verify_password
 from app.models.restaurant import Category, User
 from app.seed import seed
 
@@ -93,6 +93,17 @@ def test_set_password_from_env(db_session, staff_user, monkeypatch, capsys):
     assert not verify_password("original-password", password_hash)
     output = capsys.readouterr()
     assert "replacement-password" not in output.out + output.err
+
+
+def test_set_password_revokes_issued_tokens(client, db_session, staff_user, monkeypatch):
+    headers = {"Authorization": f"Bearer {create_access_token(_user(db_session, staff_user))}"}
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+
+    monkeypatch.setenv("NEW_PASSWORD", "replacement-password")
+    set_password.main(["--username", staff_user])
+
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+    assert _user(db_session, staff_user).token_version == 1
 
 
 def test_set_password_from_prompt(db_session, staff_user, monkeypatch):

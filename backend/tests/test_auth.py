@@ -1,10 +1,12 @@
 """Authentication tests."""
 from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import DUMMY_PASSWORD_HASH, hash_password, verify_password
+from app.config import settings
 from app.main import app
 from app.models import LoginAttempt
 from app.models.restaurant import User
@@ -282,3 +284,72 @@ def test_passwords_are_never_logged(client, db_session, caplog):
     assert "Failed login" in caplog.text
     assert "rate limited" in caplog.text
     assert "s3cret-guess" not in caplog.text
+
+
+# --- JWT claims and revocation ----------------------------------------------
+
+
+def _token(client):
+    return _login(client, password=PASSWORD).json()["access_token"]
+
+
+def _bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _claims(token):
+    return jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
+
+
+def _sign(claims, algorithm="HS256"):
+    return jwt.encode(claims, settings.jwt_secret_key, algorithm=algorithm)
+
+
+def test_token_contains_required_claims(client, db_session):
+    _add_user(db_session)
+
+    first, second = _claims(_token(client)), _claims(_token(client))
+
+    assert {"sub", "role", "tv", "iat", "jti", "exp"} <= first.keys()
+    assert first["sub"] == "staff"
+    assert first["role"] == "admin"
+    assert first["tv"] == 0
+    assert first["exp"] - first["iat"] == settings.jwt_expire_minutes * 60
+    assert first["jti"] != second["jti"]
+
+
+@pytest.mark.parametrize("claim", ["exp", "sub", "tv"])
+def test_token_missing_required_claim_is_rejected(client, db_session, claim):
+    _add_user(db_session)
+    claims = _claims(_token(client))
+    assert client.get("/api/auth/me", headers=_bearer(_sign(claims))).status_code == 200
+
+    del claims[claim]
+
+    assert client.get("/api/auth/me", headers=_bearer(_sign(claims))).status_code == 401
+
+
+def test_token_signed_with_other_algorithm_is_rejected(client, db_session):
+    _add_user(db_session)
+    token = _sign(_claims(_token(client)), algorithm="HS384")
+
+    assert client.get("/api/auth/me", headers=_bearer(token)).status_code == 401
+
+
+def test_logout_revokes_all_issued_tokens(client, db_session):
+    _add_user(db_session)
+    old, other_device = _token(client), _token(client)
+
+    response = client.post("/api/auth/logout", headers=_bearer(old))
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "logged_out"}
+    for token in (old, other_device):
+        assert client.get("/api/auth/me", headers=_bearer(token)).status_code == 401
+    new = _token(client)
+    assert _claims(new)["tv"] == 1
+    assert client.get("/api/auth/me", headers=_bearer(new)).status_code == 200
+
+
+def test_logout_requires_authentication(client):
+    assert client.post("/api/auth/logout").status_code == 401

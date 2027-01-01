@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore, useCallback, useId } from "r
 import { useRouter } from "next/navigation";
 import {
   getStaffAuth,
-  clearStaffAuth,
+  logoutStaff,
   fetchAdminFinanceSummary,
   fetchAdminExpenses,
   createAdminExpense,
@@ -258,8 +258,8 @@ export default function AdminDashboardPage() {
     return () => clearInterval(interval);
   }, [mounted, loadData]);
 
-  const handleLogout = () => {
-    clearStaffAuth("admin");
+  const handleLogout = async () => {
+    await logoutStaff("admin");
     router.replace("/staff/login");
   };
 

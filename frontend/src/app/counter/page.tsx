@@ -11,7 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import {
   getStaffAuth,
-  clearStaffAuth,
+  logoutStaff,
   fetchCounterOrders,
   confirmCounterOrder,
   updateCounterOrderStatus,
@@ -482,8 +482,8 @@ export default function CounterDashboardPage() {
     }
   };
 
-  const handleLogout = () => {
-    clearStaffAuth("counterman");
+  const handleLogout = async () => {
+    await logoutStaff("counterman");
     router.replace("/staff/login");
   };
 

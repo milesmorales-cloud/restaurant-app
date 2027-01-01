@@ -44,7 +44,7 @@ def login(credentials: LoginRequest, request: Request, db: Session = Depends(get
             detail="Account is inactive",
         )
     record_success(db, attempt_id, ip_address, credentials.username)
-    access_token = create_access_token(data={"sub": user.username, "role": user.role})
+    access_token = create_access_token(user)
     return LoginResponse(
         access_token=access_token,
         role=user.role,
@@ -60,3 +60,14 @@ def read_me(current_user: User = Depends(get_current_user)):
         role=current_user.role,
         is_active=current_user.is_active,
     )
+
+
+@router.post("/logout")
+def logout(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Revoke every token issued to the current user, on all devices."""
+    current_user.token_version += 1
+    db.commit()
+    return {"status": "logged_out"}

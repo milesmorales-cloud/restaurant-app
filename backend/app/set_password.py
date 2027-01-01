@@ -52,6 +52,7 @@ def main(argv: list[str] | None = None) -> None:
             user.password_hash = hash_password(_read_password())
         except ValueError as exc:
             sys.exit(f"Error: {exc}")
+        user.token_version += 1
         db.commit()
     finally:
         db.close()

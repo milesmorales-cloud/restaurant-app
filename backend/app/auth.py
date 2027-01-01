@@ -1,6 +1,7 @@
 """Authentication module: JWT issuance/password verification and FastAPI dependencies."""
 import datetime as dt
 from typing import Callable
+from uuid import uuid4
 
 import bcrypt
 import jwt
@@ -47,14 +48,18 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(data: dict) -> str:
-    """Create a JWT access token that expires after *jwt_expire_minutes*."""
-    to_encode = data.copy()
-    expire = dt.datetime.now(dt.timezone.utc) + dt.timedelta(
-        minutes=settings.jwt_expire_minutes
-    )
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, settings.jwt_secret_key, algorithm="HS256")
+def create_access_token(user: User) -> str:
+    """Create a JWT for *user* that expires after *jwt_expire_minutes*."""
+    now = dt.datetime.now(dt.timezone.utc)
+    claims = {
+        "sub": user.username,
+        "role": user.role,
+        "tv": user.token_version,
+        "iat": now,
+        "jti": uuid4().hex,
+        "exp": now + dt.timedelta(minutes=settings.jwt_expire_minutes),
+    }
+    return jwt.encode(claims, settings.jwt_secret_key, algorithm="HS256")
 
 
 def get_current_user(
@@ -68,15 +73,17 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
-        username: str | None = payload.get("sub")
-        if username is None:
-            raise credentials_exception
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret_key,
+            algorithms=["HS256"],
+            options={"require": ["exp", "sub", "tv"]},
+        )
     except jwt.PyJWTError:
         raise credentials_exception
 
-    user = db.execute(select(User).where(User.username == username)).scalar_one_or_none()
-    if user is None or not user.is_active:
+    user = db.execute(select(User).where(User.username == payload["sub"])).scalar_one_or_none()
+    if user is None or not user.is_active or payload["tv"] != user.token_version:
         raise credentials_exception
     return user
 

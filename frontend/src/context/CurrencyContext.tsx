@@ -5,7 +5,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { fetchCurrencyRates } from "@/lib/api";
@@ -20,29 +22,34 @@ const DEFAULT_CURRENCY: SupportedCurrency = "TZS";
 
 const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 
+const emptySubscribe = () => () => {};
+
+function readStoredCurrency(): SupportedCurrency {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY) as SupportedCurrency | null;
+    if (stored && SUPPORTED_CURRENCIES.includes(stored)) return stored;
+  } catch {
+    // localStorage unavailable; keep TZS.
+  }
+  return DEFAULT_CURRENCY;
+}
+
 export function CurrencyProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  // Initial state is TZS on both server and first client render (matches SSR),
-  // which guarantees zero hydration mismatch. The persisted choice from
-  // localStorage is applied only after mount via a mounted-guard effect.
-  const [currency, setCurrencyState] = useState<SupportedCurrency>(DEFAULT_CURRENCY);
+  // TZS on the server and during hydration (avoids a mismatch); the persisted
+  // choice is read once the client has mounted.
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const storedCurrency = useMemo(
+    () => (mounted ? readStoredCurrency() : DEFAULT_CURRENCY),
+    [mounted]
+  );
+  const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency | null>(null);
+  const currency = selectedCurrency ?? storedCurrency;
   const [rates, setRates] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY) as SupportedCurrency | null;
-      if (stored && SUPPORTED_CURRENCIES.includes(stored)) {
-        setCurrencyState(stored);
-      }
-    } catch {
-      // localStorage unavailable; keep TZS.
-    }
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +69,7 @@ export function CurrencyProvider({
   }, []);
 
   const setCurrency = useCallback((next: SupportedCurrency) => {
-    setCurrencyState(next);
+    setSelectedCurrency(next);
     if (typeof window !== "undefined") {
       try {
         localStorage.setItem(STORAGE_KEY, next);

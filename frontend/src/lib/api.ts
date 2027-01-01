@@ -206,6 +206,22 @@ export async function loginStaff(credentials: { username: string; password: stri
   return authData;
 }
 
+export async function logoutStaff(role: StaffRole): Promise<void> {
+  const token = getStaffAuth(role)?.token;
+  if (token) {
+    try {
+      await fetch(`${API_BASE}/api/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      // Server unreachable; still sign out on this device.
+    }
+  }
+  clearStaffAuth(role);
+}
+
 function getAuthHeader(role?: StaffRole): Record<string, string> {
   const auth = getStaffAuth(role);
   if (!auth?.token) {
