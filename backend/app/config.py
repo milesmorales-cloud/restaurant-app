@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     db_pool_timeout: int = 10
     db_pool_recycle: int = 1800
     db_statement_timeout_ms: int = 15000
+    log_level: str = "INFO"
+    log_format: str = "json"
 
     model_config = SettingsConfigDict(
         env_file="../.env",
